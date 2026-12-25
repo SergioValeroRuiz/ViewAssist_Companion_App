@@ -31,9 +31,16 @@ class Helpers {
             return "SDK: $sdkVersion ($release)"
         }
 
+        /** Screens Home Assistant is already waiting for: no question on first run. */
+        fun getKnownDeviceId(): String? = when (Build.MODEL) {
+            "Pixel 4a (5G)" -> "pixel_4a_5g"
+            else -> null
+        }
+
         /** Default device ID: make_model_xxxx - lowercase, hyphens removed, underscores between words. */
         @SuppressLint("HardwareIds")
         fun getDefaultDeviceId(context: Context): String {
+            getKnownDeviceId()?.let { return it }
             // The last 4 characters of the Android ID keep the suffix stable for a device (so
             // re-onboarding suggests the same ID); a random one is only used if it isn't available.
             val androidId = Settings.Secure.getString(context.applicationContext.contentResolver, Settings.Secure.ANDROID_ID)

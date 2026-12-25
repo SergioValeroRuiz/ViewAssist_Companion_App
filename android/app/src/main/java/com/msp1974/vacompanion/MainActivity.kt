@@ -260,7 +260,8 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
             Timber.i("First time app run: Onboarding device...")
             screenOffStartUp = false
             setScreenSettings()
-            viewModel.showOnboarding()
+            val knownId = Helpers.getKnownDeviceId()
+            if (knownId != null) onOnboardingDeviceIdSet(knownId) else viewModel.showOnboarding()
         } else {
             Timber.i("App previously onboarded.  Initialising...")
             if (config.pairedDeviceId.isNotEmpty()) {
