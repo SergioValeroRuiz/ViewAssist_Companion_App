@@ -27,7 +27,7 @@ class WakeCaptureUploader(
     busy: () -> Boolean,
     private val notify: (String) -> Unit,
 ) {
-    private val prefs = context.getSharedPreferences("wake_capture", Context.MODE_PRIVATE)
+    private val prefs = prefs(context)
     val capture = WakeCapture(busy = busy, emit = ::send)
 
     init { refresh() }
@@ -41,8 +41,8 @@ class WakeCaptureUploader(
         if (!message.startsWith(PREFIX)) return false
         val parts = message.removePrefix(PREFIX).split('|')
         when (parts[0]) {
-            "config" -> if (parts.size == 3) prefs.edit { putString("url", parts[1].trimEnd('/')); putString("token", parts[2]) }
-            "off" -> prefs.edit { clear() }
+            "config" -> if (parts.size == 3 && WEB.containsMatchIn(parts[1])) prefs.edit { putString("url", parts[1].trimEnd('/')); putString("token", parts[2]) }
+            "off" -> { prefs.edit { clear() }; capture.clear() }
             "missed" -> if (config.wakeCaptureEnabled) capture.onMissed()
         }
         refresh()
@@ -82,9 +82,21 @@ class WakeCaptureUploader(
                 Timber.w("Wake capture upload failed: ${e.message}")
                 false
             }
-            if (clip.kind == "missed") notify(if (ok) "Guardado. Lo revisas luego." else "No he podido guardarlo en el NAS.")
+            if (clip.kind == "missed") notify(if (ok) "Guardado. Lo revisas luego." else "No he podido guardarlo.")
         }
     }
 
-    companion object { const val PREFIX = "vaca-capture:" }
+    companion object {
+        const val PREFIX = "vaca-capture:"
+        const val CONFIG = "${PREFIX}config"
+        private val WEB = Regex("^https?://")
+
+        private fun prefs(context: Context) = context.getSharedPreferences("wake_capture", Context.MODE_PRIVATE)
+
+        /** On unpairing: stop sending audio to the server this device used to belong to. */
+        fun forget(context: Context, config: APPConfig) {
+            config.wakeCaptureEnabled = false
+            prefs(context).edit { clear() }
+        }
+    }
 }
