@@ -89,6 +89,9 @@ abstract class SatelliteWakeWorkHandler(
     private fun hasRecordAudioPermission(): Boolean =
         Permissions(context, deviceManager).hasPermission(Manifest.permission.RECORD_AUDIO)
 
+    /** Every wake word score above the engine's reporting floor, whether or not it fired. */
+    open fun onWakeScore(score: Float) {}
+
     suspend fun run() {
         if (config.wakeWordEngine != "none" && !hasRecordAudioPermission()) {
             Timber.w("Not starting wake word engine - RECORD_AUDIO permission not granted")
@@ -188,6 +191,7 @@ abstract class SatelliteWakeWorkHandler(
                 flow.cancellable().collect {
                     when (it) {
                         is WakeWordEngineProvider.AudioResult.WakeDetected -> {
+                            onWakeScore(it.detection.score)
                             holdLastDetectionLevel(it.detection.score)
                             // REARM-FILTER: the rest of a word that has already been detected is not a new detection.
                             val wakeWordId = it.detection.wakeWordId

@@ -115,6 +115,8 @@ class Updater(val context: Context, private val deviceManager: DeviceManager) {
     }
 
     suspend fun isUpdateAvailable(version: String = ""): Boolean {
+        // Custom build: the GitHub releases lack wake capture and are signed with another key.
+        if (!usesHomeAssistant) return false
         var release: LatestRelease
         try {
             if (version != "") {

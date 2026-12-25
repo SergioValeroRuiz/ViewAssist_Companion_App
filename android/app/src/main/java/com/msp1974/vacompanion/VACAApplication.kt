@@ -47,7 +47,7 @@ class VACAApplication: Application(), CameraXConfig.Provider {
 
         suppressMLKitSpam()
 
-        initialiseFirebaseIfAvailable()
+        // Custom build: Firebase (analytics and crash reports) is never started.
 
         Thread.setDefaultUncaughtExceptionHandler(AppExceptionHandler(this.applicationContext))
 
@@ -66,22 +66,6 @@ class VACAApplication: Application(), CameraXConfig.Provider {
             getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.createNotificationChannel(channel)
 
-    }
-
-    // Firebase's own auto-init provider is removed from the manifest (see its comment there),
-    // so FirebaseApp is only brought up here, and only on devices that actually have Google
-    // Play Services - on devices without it (several of the kiosk targets this app ships to)
-    // Firebase would otherwise spend several seconds every launch retrying checks against a
-    // Play Store that will never be reachable. FirebaseManager already degrades gracefully
-    // (null analytics/crashlytics) when FirebaseApp was never initialised.
-    private fun initialiseFirebaseIfAvailable() {
-        val playServicesAvailable = GoogleApiAvailability.getInstance()
-            .isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
-        if (playServicesAvailable) {
-            FirebaseApp.initializeApp(this)
-        } else {
-            Timber.w("Google Play Services unavailable - skipping Firebase initialisation")
-        }
     }
 
     private fun suppressMLKitSpam() {

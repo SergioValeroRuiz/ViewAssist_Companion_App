@@ -280,6 +280,9 @@ class APPConfig @Inject constructor(val context: Context) {
         onValueChangedListener(property, oldValue, newValue)
     }
 
+    // Clips of wake word mistakes are being sent to a review server (see WakeCaptureUploader).
+    @Volatile var wakeCaptureEnabled: Boolean = false
+
     var recordingWakewordEnabled: Boolean by Delegates.observable(false) { property, oldValue, newValue ->
         onValueChangedListener(property, oldValue, newValue)
     }

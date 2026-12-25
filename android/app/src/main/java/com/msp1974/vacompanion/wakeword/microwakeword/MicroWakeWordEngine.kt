@@ -86,7 +86,7 @@ open class MicroWakeWordEngine (
                     }
 
                     // Only for the wake word recording log, which needs a rolling history
-                    if (config.recordingWakewordEnabled) {
+                    if (config.recordingWakewordEnabled || config.wakeCaptureEnabled) {
                         emit(AudioResult.Audio(frame, timestamp = frameTimestamp))
                     }
 

@@ -148,6 +148,12 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
         }
     }
 
+    private val wakeCapture = WakeCaptureUploader(
+        context, config, scope,
+        busy = { audioPipeline != null || isResponding() || mediaManager.alarmPlayer.isSounding() },
+        notify = { BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, it) },
+    )
+
     suspend fun start() {
         // Add config change listeners
         Timber.d("Satellite starting...")
@@ -445,6 +451,11 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
 
                 override suspend fun onAudio(audio: WakeWordEngineProvider.AudioResult.Audio) {
                     audioLogManager.onAudio(audio.audio)
+                    if (config.wakeCaptureEnabled) wakeCapture.capture.onAudio(audio.audio)
+                }
+
+                override fun onWakeScore(score: Float) {
+                    if (config.wakeCaptureEnabled) wakeCapture.capture.onScore(score)
                 }
 
                 override suspend fun onWakeWordDetected(detection: WakeWordEngineProvider.WakeWordDetection) {
@@ -603,6 +614,9 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
                 config.screenSaver = false
             }
             audioLogManager.onWakeWordDetected(detection.timestamp, detection.wakeWord, detection.score, level)
+            if (config.wakeCaptureEnabled && detection.wakeWordId != "manual_wake") {
+                wakeCapture.capture.onWake(detection.timestamp, detection.score)
+            }
             startAudioPipeline(PipelineStartMode.WAKE_WORD_DETECTED, detection.timestamp, buffer)
             buffer = null // the pipeline owns it now
         } finally {
@@ -749,14 +763,17 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
 
             override fun onRequestTranscript(pipelineId: Long, text: String) {
                 audioLogManager.onRequest(pipelineId, text)
+                wakeCapture.capture.onRequest(pipelineId, text)
             }
 
             override fun onResponseTranscript(pipelineId: Long, text: String) {
                 audioLogManager.onResponse(pipelineId, text)
+                wakeCapture.capture.onResponse(pipelineId, text)
             }
 
             override fun onErrorMessage(pipelineId: Long, text: String) {
                 audioLogManager.onErrorResponse(pipelineId, text)
+                wakeCapture.capture.onError(pipelineId, text)
             }
 
             override fun onFinish(reason: PipelineEndReason, continueConversation: Boolean) {
@@ -839,7 +856,7 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
                 "play-media", "play", "pause", "stop", "set-volume" -> { handleMediaPlayerAction(action, payloadStr) }
                 "toast-message" -> if (payloadStr.isNotEmpty()) {
                     val msg = Json.parseToJsonElement(payloadStr).jsonObject["message"]?.jsonPrimitive?.content ?: ""
-                    BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, msg)
+                    if (!wakeCapture.handleCommand(msg)) BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, msg)
                 }
                 "interrupt" -> {
                     Timber.d("Interrupt received - treating as stop word")
