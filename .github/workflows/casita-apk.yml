@@ -1,0 +1,88 @@
+name: Casita APK
+
+# Builds our custom app on every push to a casita/<version> branch.
+# With the signing secrets: signed APK published as a release of this fork.
+# Without them: only checks that the app compiles and its tests pass.
+on:
+  push:
+    branches: ["casita/**"]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: write # publish the APK
+
+concurrency:
+  group: casita-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SIGNED: ${{ secrets.KEYSTORE_FILE != '' }}
+      # Always above the original's numbers, so any build installs over the previous one.
+      VERSION_CODE_BASE: 100000
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Placeholder Firebase file (this build never starts Firebase)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"1","project_id":"none","storage_bucket":"none"},
+           "client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.msp1974.vacompanion"}},
+             "oauth_client":[],"api_key":[{"current_key":"none"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],
+           "configuration_version":"1"}
+          JSON
+
+      - name: Compile and test
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Set the version
+        id: version
+        run: |
+          # Gradle adds 1 to this number each time it starts.
+          CODE=$((VERSION_CODE_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))
+          echo "VERSION_CODE=$((CODE - 1))" > version.properties
+          NAME=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -n1)
+          case "$NAME" in *+casita*) ;; *) echo "::error::versionName must contain +casita: Home Assistant looks for it"; exit 1;; esac
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "file=vaca-${NAME/+/-}-$CODE.apk" >> "$GITHUB_OUTPUT"
+          echo "tag=${NAME/+/-}-$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: No signing secrets
+        if: env.SIGNED != 'true'
+        run: echo "::notice::The app compiles, but there is no APK because the signing secrets are missing."
+
+      - name: Build the signed APK
+        if: env.SIGNED == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_FILE }}
+          KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: casita
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          ./gradlew --no-daemon :app:assembleRelease -x :app:uploadCrashlyticsMappingFileRelease
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/${{ steps.version.outputs.file }}"
+
+      - name: Publish the APK
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" "$RUNNER_TEMP/${{ steps.version.outputs.file }}" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "${{ steps.version.outputs.tag }}" --notes "Built from $GITHUB_REF_NAME"
