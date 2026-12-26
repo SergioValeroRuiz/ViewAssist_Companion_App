@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.service
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.Manifest
 import android.app.KeyguardManager
 import android.app.PendingIntent
@@ -60,6 +61,16 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
         firebase = FirebaseManager.getInstance(this)
         config.eventBroadcaster.addListener(this)
 
+        updateKeyguard()
+    }
+
+    /** Turns the lock screen off while this is a fixed screen, and back on otherwise. */
+    private fun updateKeyguard() {
+        if (!FixedScreen.isOn(this)) {
+            keyguardLock?.reenableKeyguard()
+            keyguardLock = null
+            return
+        }
         // Some Amazon devices are not seeing this permission so we are trying to check
         val permission = "android.permission.DISABLE_KEYGUARD"
         val checkSelfPermission = ContextCompat.checkSelfPermission(this@VAForegroundService, permission)
@@ -78,6 +89,11 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
 
         var action = intent?.action ?: Actions.START.toString()
         Timber.v("onStartCommand action: $action")
+        if (intent == null && !FixedScreen.isOn(this)) {
+            // Restarted by Android on its own: stay closed.
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent == null) {
             Timber.v("VACA restarted by OS after crash")
             startActivity(this)
@@ -88,23 +104,7 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
             Actions.START.toString() -> {
                 // Permissions are only requested during onboarding, so the service always
                 // starts; foregroundServiceTypes() only declares the types that are granted.
-                val notification =
-                    NotificationCompat.Builder(this, "VACAForegroundServiceChannelId")
-                        .setSmallIcon(R.mipmap.ic_launcher)
-                        .setContentTitle("View Assist Companion App")
-                        .setContentText("Service is running")
-                        .apply {
-                            if (isHomeApp()) {
-                                addAction(
-                                    R.drawable.outline_stop_circle_24, getString(R.string.close_app),
-                                    sendServiceIntent(Actions.STOP)
-                                )
-                            }
-                        }
-                        .build()
-
-
-
+                val notification = buildNotification()
                 activeNotification = notification
 
                 lifecycleScope.launch {
@@ -141,8 +141,23 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
                 stopSelf()
             }
         }
-        return START_STICKY
+        return if (FixedScreen.isOn(this)) START_STICKY else START_NOT_STICKY
     }
+
+    private fun buildNotification() =
+        NotificationCompat.Builder(this, "VACAForegroundServiceChannelId")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("View Assist Companion App")
+            .setContentText("Service is running")
+            .apply {
+                if (isHomeApp() || !FixedScreen.isOn(this@VAForegroundService)) {
+                    addAction(
+                        R.drawable.outline_stop_circle_24, getString(R.string.close_app),
+                        sendServiceIntent(Actions.STOP)
+                    )
+                }
+            }
+            .build()
 
     private fun checkPermission(permission: String): Boolean {
         return ActivityCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -167,6 +182,7 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
     }
 
     override fun onEventTriggered(event: Event) {
+        if (event.eventName == FixedScreen.KEY) updateKeyguard()
         // Camera permission can be granted after the service already started (it isn't a
         // required-at-boot permission) - repromote so background RTSP/motion detection works
         // without needing an app restart. hasCameraPermission is only ever set true on a grant,
@@ -228,7 +244,7 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
         config.backgroundTaskStatus = BackgroundTaskStatus.NOT_STARTED
 
         try {
-            keyguardLock!!.reenableKeyguard()
+            keyguardLock?.reenableKeyguard()
         } catch (ex: Exception) {
             Timber.i("Enabling keyguard didn't work")
             ex.printStackTrace()

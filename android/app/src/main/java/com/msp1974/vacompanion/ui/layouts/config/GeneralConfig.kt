@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.ui.layouts.config
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,7 +31,7 @@ fun generalConfig(vm: VAViewModel): ConfigSection {
                 value = { deviceInfo.software.release }),
             ConfigItem.Info(INFO, "WebView Version", null, Icons.Default.Code,
                 value = { deviceInfo.software.webViewVersion }),
-            ConfigItem.Action(INFO, "Default launcher app", "Lets the app launch on boot. Tap to change in Android settings",
+            ConfigItem.Action(INFO, "Default launcher app", "Lets the app launch on boot. Needs Fixed screen. Tap to change in Android settings",
                 Icons.Default.Home,
                 value = { if (isDefaultLauncher(context)) "Yes" else "No" },
                 valueColor = { yesNoColor(isDefaultLauncher(context)) },
@@ -39,6 +40,12 @@ fun generalConfig(vm: VAViewModel): ConfigSection {
                         Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 }),
+
+            ConfigItem.Toggle(BEHAVIOUR, "Fixed screen",
+                "Use this device only for the app: home screen, lock screen, brightness, alarm volume. " +
+                    "Off, it behaves like any other app",
+                Icons.Default.Fullscreen, key = FixedScreen.KEY,
+                get = { FixedScreen.isOn(context) }, set = { FixedScreen.set(context, it) }),
 
             ConfigItem.Info(NETWORK, "Wi-Fi Network (SSID)", null, Icons.Default.Wifi,
                 // Looked up again if the network connects or drops.

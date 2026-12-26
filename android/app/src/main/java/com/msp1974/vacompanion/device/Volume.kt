@@ -73,6 +73,8 @@ class VolumeManager(val context: Context) {
 
     fun setVolume(stream: Int, volume: Int) {
         try {
+            // On a phone in daily use, leave its alarm clock and notifications alone.
+            if (stream != AudioManager.STREAM_MUSIC && !FixedScreen.isOn(context)) return
             val audioManager = AudioVolumeManager(context)
             audioManager.setVolume(stream, volume)
             Timber.d("Set volume $stream to $volume")
@@ -83,6 +85,7 @@ class VolumeManager(val context: Context) {
     }
 
     fun setDoNotDisturb(enable: Boolean) {
+        if (!FixedScreen.isOn(context)) return
         val notificationManager =  context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val isInDND = notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         if (isInDND != enable) {

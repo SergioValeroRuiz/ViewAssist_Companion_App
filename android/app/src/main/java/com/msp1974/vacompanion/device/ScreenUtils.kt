@@ -43,6 +43,15 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
 
     suspend fun setScreenMode(mode: ScreenOnMode, window: Window, isDeviceAdmin: Boolean, setOverlay: (Boolean) -> Unit) {
         log.i("ScreenUtils - Setting screen mode: $mode")
+        if (!FixedScreen.isOn(context)) {
+            // The phone's own screen settings stay as they are; only keep it lit while the app is open.
+            setOverlay(false)
+            window.attributes = window.attributes.apply {
+                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+            setScreenAlwaysOn(window, config.screenAlwaysOn)
+            return
+        }
         when (mode) {
             ScreenOnMode.ON -> {
                 setOverlay(false)
@@ -114,7 +123,7 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
 
     fun setScreenBrightness(window: Window, brightness: Float) {
         try {
-            if (!getScreenAutoBrightnessMode()) {
+            if (FixedScreen.isOn(context) && !getScreenAutoBrightnessMode()) {
                 if (canWriteScreenSetting()) {
                     Settings.System.putInt(
                         contentResolver,
@@ -148,8 +157,9 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
     fun setScreenAlwaysOn(window: Window, state: Boolean) {
         // wake lock
         Timber.d("Setting screen always on: $state")
-        window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        val overLockScreen =
+            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+        if (FixedScreen.isOn(context)) window.addFlags(overLockScreen) else window.clearFlags(overLockScreen)
         window.decorView.keepScreenOn = state
         if (state) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -295,7 +305,7 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
     }
 
     fun canWriteScreenSetting(): Boolean {
-        return Settings.System.canWrite(applicationContext)
+        return FixedScreen.isOn(context) && Settings.System.canWrite(applicationContext)
     }
 
     fun isScreenOn(): Boolean {

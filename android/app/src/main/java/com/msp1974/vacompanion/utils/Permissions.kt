@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.utils
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.Manifest
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
@@ -221,6 +222,9 @@ class Permissions(
                 return false
             }
         }
+
+        // The rest only serve to control the device itself.
+        if (!FixedScreen.isOn(context)) return true
 
         if (!hasWriteSettingsPermission()) {
             return false
