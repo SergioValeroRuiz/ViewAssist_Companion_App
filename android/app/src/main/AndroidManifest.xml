@@ -94,7 +94,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.HOME" />
+                <!--HOME, except in the guest build, which must never be offered as the home screen-->
+                <category android:name="${homeCategory}" />
             </intent-filter>
         </activity>
 

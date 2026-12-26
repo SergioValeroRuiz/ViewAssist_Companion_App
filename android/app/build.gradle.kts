@@ -45,6 +45,8 @@ android {
         versionCode = code
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
+        buildConfigField("boolean", "GUEST", "false")
+        manifestPlaceholders["homeCategory"] = "android.intent.category.HOME"
     }
 
     buildFeatures {
@@ -81,6 +83,19 @@ android {
                 abiFilters.add("armeabi-v7a")
                 debugSymbolLevel = "FULL"
             }
+        }
+        // For trying things out on a phone in daily use: it behaves like any other app and leaves
+        // the home screen, lock screen, brightness and alarm volume alone. Installs next to the
+        // normal app instead of over it. See CASITA.md.
+        create("guest") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".guest"
+            buildConfigField("boolean", "GUEST", "true")
+            manifestPlaceholders["homeCategory"] = "android.intent.category.LAUNCHER"
+            signingConfig = signingConfigs.getByName(
+                if (System.getenv("KEYSTORE_FILE") != null) "release" else "debug"
+            )
         }
     }
     compileOptions {

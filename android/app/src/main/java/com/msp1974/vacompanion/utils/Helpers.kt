@@ -34,6 +34,7 @@ class Helpers {
         /** Screens Home Assistant is already waiting for: no question on first run. */
         fun getKnownDeviceId(): String? = when (Build.MODEL) {
             "Pixel 4a (5G)" -> "pixel_4a_5g"
+            "M2102J20SG", "M2102J20SI" -> "poco_x3_pro"
             else -> null
         }
 

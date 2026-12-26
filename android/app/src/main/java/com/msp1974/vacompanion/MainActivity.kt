@@ -343,7 +343,9 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
     }
 
     val onBackButton = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {}
+        override fun handleOnBackPressed() {
+            if (BuildConfig.GUEST) moveTaskToBack(true)
+        }
     }
 
     fun setFirebaseUserProperties() {
@@ -855,6 +857,12 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
     }
 
     private fun checkAndRequestWriteSettingsPermission() {
+        // From here on they only serve to control the phone itself, which the guest build doesn't do.
+        if (BuildConfig.GUEST) {
+            updatePermissionStatus()
+            initialise()
+            return
+        }
         if (config.canSetScreenWritePermission && !Settings.System.canWrite(applicationContext)) {
             val alertDialog = AlertDialog.Builder(this)
             Timber.d("Requesting write settings permission")

@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.utils
 
+import com.msp1974.vacompanion.BuildConfig
 import android.Manifest
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
@@ -221,6 +222,8 @@ class Permissions(
                 return false
             }
         }
+
+        if (BuildConfig.GUEST) return true
 
         if (!hasWriteSettingsPermission()) {
             return false

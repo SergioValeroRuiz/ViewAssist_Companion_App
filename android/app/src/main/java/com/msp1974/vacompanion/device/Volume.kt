@@ -1,6 +1,7 @@
 package com.msp1974.vacompanion.device
 
 
+import com.msp1974.vacompanion.BuildConfig
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Context.AUDIO_SERVICE
@@ -73,6 +74,8 @@ class VolumeManager(val context: Context) {
 
     fun setVolume(stream: Int, volume: Int) {
         try {
+            // On a borrowed phone, never touch its alarm clock or its notifications.
+            if (BuildConfig.GUEST && stream != AudioManager.STREAM_MUSIC) return
             val audioManager = AudioVolumeManager(context)
             audioManager.setVolume(stream, volume)
             Timber.d("Set volume $stream to $volume")

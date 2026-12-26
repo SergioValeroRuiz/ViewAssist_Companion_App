@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.service
 
+import com.msp1974.vacompanion.BuildConfig
 import android.Manifest
 import android.app.KeyguardManager
 import android.app.PendingIntent
@@ -63,7 +64,7 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
         // Some Amazon devices are not seeing this permission so we are trying to check
         val permission = "android.permission.DISABLE_KEYGUARD"
         val checkSelfPermission = ContextCompat.checkSelfPermission(this@VAForegroundService, permission)
-        if (checkSelfPermission == PackageManager.PERMISSION_GRANTED) {
+        if (!BuildConfig.GUEST && checkSelfPermission == PackageManager.PERMISSION_GRANTED) {
             val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
             keyguardLock = keyguardManager.newKeyguardLock("ALARM_KEYBOARD_LOCK_TAG")
             keyguardLock!!.disableKeyguard()
@@ -94,7 +95,7 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
                         .setContentTitle("View Assist Companion App")
                         .setContentText("Service is running")
                         .apply {
-                            if (isHomeApp()) {
+                            if (isHomeApp() || BuildConfig.GUEST) {
                                 addAction(
                                     R.drawable.outline_stop_circle_24, getString(R.string.close_app),
                                     sendServiceIntent(Actions.STOP)
@@ -141,7 +142,8 @@ class VAForegroundService @Inject constructor() : LifecycleService(), EventListe
                 stopSelf()
             }
         }
-        return START_STICKY
+        // The guest build stays closed once closed.
+        return if (BuildConfig.GUEST) START_NOT_STICKY else START_STICKY
     }
 
     private fun checkPermission(permission: String): Boolean {
