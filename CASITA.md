@@ -24,3 +24,7 @@ Fork de [msp1974/ViewAssist_Companion_App](https://github.com/msp1974/ViewAssist
 ## Firma
 
 El APK solo sale si están los secretos `KEYSTORE_FILE` (el `.jks` en base64) y `KEYSTORE_PASSWORD`. Sin ellos, GitHub solo comprueba que compila.
+
+## Versión de prueba para un móvil de uso diario
+
+`./gradlew :app:assembleGuest` (necesita `google-services.json` también con el paquete `com.msp1974.vacompanion.guest`) hace «Casita (prueba)», que se instala al lado de la normal. Es la misma app, pero no puede ser la pantalla de inicio, no sale con el móvil bloqueado, no toca brillo, alarmas ni notificaciones, y no se vuelve a abrir sola. Atrás la manda al fondo y «Close App», en su aviso, la cierra. Para dejar el móvil como pantalla fija, se desinstala y se pone la normal.

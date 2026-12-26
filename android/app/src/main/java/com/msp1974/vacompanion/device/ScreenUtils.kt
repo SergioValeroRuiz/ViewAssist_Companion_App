@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.device
 
+import com.msp1974.vacompanion.BuildConfig
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
@@ -43,6 +44,12 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
 
     suspend fun setScreenMode(mode: ScreenOnMode, window: Window, isDeviceAdmin: Boolean, setOverlay: (Boolean) -> Unit) {
         log.i("ScreenUtils - Setting screen mode: $mode")
+        if (BuildConfig.GUEST) {
+            // The phone's own screen settings stay as they are; only keep it lit while the app is open.
+            setOverlay(false)
+            setScreenAlwaysOn(window, config.screenAlwaysOn)
+            return
+        }
         when (mode) {
             ScreenOnMode.ON -> {
                 setOverlay(false)
@@ -114,7 +121,7 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
 
     fun setScreenBrightness(window: Window, brightness: Float) {
         try {
-            if (!getScreenAutoBrightnessMode()) {
+            if (!BuildConfig.GUEST && !getScreenAutoBrightnessMode()) {
                 if (canWriteScreenSetting()) {
                     Settings.System.putInt(
                         contentResolver,
@@ -148,8 +155,10 @@ class ScreenUtils (val context: Context, val config: APPConfig) : ContextWrapper
     fun setScreenAlwaysOn(window: Window, state: Boolean) {
         // wake lock
         Timber.d("Setting screen always on: $state")
-        window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        if (!BuildConfig.GUEST) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
         window.decorView.keepScreenOn = state
         if (state) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

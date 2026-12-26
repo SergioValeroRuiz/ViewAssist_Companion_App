@@ -40,6 +40,9 @@ class AppExceptionHandler(val context: Context) : Thread.UncaughtExceptionHandle
             context.startService(it)
         }
 
+        // On a borrowed phone a crash must not bring the app back over whatever is open.
+        if (BuildConfig.GUEST) Runtime.getRuntime().exit(0)
+
         val intent = Intent(context, MainActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
