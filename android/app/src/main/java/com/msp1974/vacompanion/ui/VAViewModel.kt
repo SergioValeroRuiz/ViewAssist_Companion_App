@@ -47,6 +47,7 @@ import com.msp1974.vacompanion.device.MotionResult
 import com.msp1974.vacompanion.device.camera.CameraAvailability
 import com.msp1974.vacompanion.device.camera.TeeOutput
 import com.msp1974.vacompanion.satellite.AudioLogEntry
+import com.msp1974.vacompanion.satellite.WakeCaptureUploader
 import com.msp1974.vacompanion.utils.Helpers.Companion.capitalizeWords
 import com.msp1974.vacompanion.utils.WebViewGestureDetector
 import android.view.Surface
@@ -700,6 +701,7 @@ class VAViewModel @Inject constructor(
         config.refreshToken = ""
         config.tokenExpiry = 0
         config.alwaysIgnoreSSLErrors = false
+        WakeCaptureUploader.forget(config.context, config)
     }
 
     /** Clears the pairing and ends the running satellite, returning to the waiting screen. */

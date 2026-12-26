@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.wyoming
 
+import com.msp1974.vacompanion.satellite.WakeCaptureUploader
 import kotlinx.serialization.json.*
 
 data class WyomingPacket (
@@ -19,8 +20,10 @@ data class WyomingPacket (
         }
     }
 
+    /** For the log, which Home Assistant can request: the wake capture upload key must not be in it. */
     fun toMap(): Map<String, Any> {
-        return mapOf("type" to type, "data" to data)
+        val secret = WakeCaptureUploader.CONFIG in data.toString()
+        return mapOf("type" to type, "data" to if (secret) "(hidden: wake capture settings)" else data)
     }
 
     override fun equals(other: Any?): Boolean {
