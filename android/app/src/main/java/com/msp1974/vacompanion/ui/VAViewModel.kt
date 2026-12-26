@@ -1,5 +1,6 @@
   package com.msp1974.vacompanion.ui
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
@@ -512,7 +513,7 @@ class VAViewModel @Inject constructor(
 
     fun onToggleDND(enabled: Boolean) {
         val notificationManager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (notificationManager.isNotificationPolicyAccessGranted) {
+        if (FixedScreen.isOn(app) && notificationManager.isNotificationPolicyAccessGranted) {
             val filter = if (enabled) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
             notificationManager.setInterruptionFilter(filter)
             config.doNotDisturb = enabled

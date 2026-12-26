@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion.device.sensors
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
@@ -99,14 +100,14 @@ class WifiDropMonitor(context: Context, private val config: APPConfig) {
         if (connectivityManager.activeNetwork != null) return
         downSince = System.currentTimeMillis()
         write("DROP - last known ${lastSnapshot ?: "n/a"}; wifi enabled=${wifiManager.isWifiEnabled}")
-        if (!config.enableNetworkRecovery) return
+        if (!config.enableNetworkRecovery || !FixedScreen.isOn(config.context)) return
 
         watchdog?.cancel()
         watchdog = Sensor.sensorWorkerScope.launch {
             var attempt = 1
             while (true) {
                 delay(RECONNECT_AFTER_MS)
-                if (!config.enableNetworkRecovery) return@launch
+                if (!config.enableNetworkRecovery || !FixedScreen.isOn(config.context)) return@launch
                 // Don't act on a drop the system says is over, even if its end was never reported.
                 if (isWifiDefault()) {
                     onWifiConnected()

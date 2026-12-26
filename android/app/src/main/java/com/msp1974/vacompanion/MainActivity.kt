@@ -1,5 +1,6 @@
 package com.msp1974.vacompanion
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -135,6 +136,7 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
             if (config.darkMode) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         )
 
+        FixedScreen.applyHomeScreen(this)
         screen = ScreenUtils(this, config)
         // The orientation is otherwise only applied when the setting changes, so a new Activity
         // would start with the manifest default whatever mode is configured.
@@ -344,7 +346,7 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
 
     val onBackButton = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-            if (BuildConfig.GUEST) moveTaskToBack(true)
+            if (!FixedScreen.isOn(this@MainActivity)) moveTaskToBack(true)
         }
     }
 
@@ -698,6 +700,12 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
             consumed = true
 
             when (event.eventName) {
+                FixedScreen.KEY -> {
+                    FixedScreen.applyHomeScreen(this)
+                    applyScreenMode(ScreenOnMode.ON)
+                    updatePermissionStatus()
+                    if (FixedScreen.isOn(this)) checkAndRequestWriteSettingsPermission()
+                }
                 "zoomLevel" -> webView.setZoomLevel(event.newValue as Int)
                 "textSize" -> webView.setTextSize(event.newValue as Int)
                 "darkMode" -> setDarkMode(event.newValue as Boolean)
@@ -857,8 +865,8 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
     }
 
     private fun checkAndRequestWriteSettingsPermission() {
-        // From here on they only serve to control the phone itself, which the guest build doesn't do.
-        if (BuildConfig.GUEST) {
+        // From here on they only serve to control the device itself.
+        if (!FixedScreen.isOn(this)) {
             updatePermissionStatus()
             initialise()
             return

@@ -16,6 +16,7 @@ package com.msp1974.vacompanion
  * limitations under the License.
  */
 
+import com.msp1974.vacompanion.device.FixedScreen
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -40,8 +41,8 @@ class AppExceptionHandler(val context: Context) : Thread.UncaughtExceptionHandle
             context.startService(it)
         }
 
-        // On a borrowed phone a crash must not bring the app back over whatever is open.
-        if (BuildConfig.GUEST) Runtime.getRuntime().exit(0)
+        // On a phone in daily use, a crash must not bring the app back over whatever is open.
+        if (!FixedScreen.isOn(context)) Runtime.getRuntime().exit(0)
 
         val intent = Intent(context, MainActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
