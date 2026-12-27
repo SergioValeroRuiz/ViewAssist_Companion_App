@@ -107,9 +107,7 @@ def connect():
 def install(apk, overlay=False, home=False, unknown=True):
     """The app as it is on the Pixel: a fixed screen, set up long ago, with its permissions."""
     sh(f"am force-stop {APP}", check=False)
-    sh(f"dpm remove-active-admin {APP}/.VACADeviceAdminReceiver", check=False)
-    adb("uninstall", APP, check=False)
-    adb("install", apk)
+    adb("install", "-r", "-d", apk)     # as a device admin it cannot be uninstalled
     prefs = f"/data/data/{APP}/shared_prefs"
     owner = sh(f"stat -c %U /data/data/{APP}").strip()
     xml = ('<?xml version="1.0" encoding="utf-8"?><map><boolean name="onboarded" value="true" />'
@@ -117,7 +115,7 @@ def install(apk, overlay=False, home=False, unknown=True):
     with open("/tmp/prefs.xml", "w", encoding="utf-8") as f:
         f.write(xml)
     adb("push", "/tmp/prefs.xml", "/data/local/tmp/prefs.xml")
-    sh(f"mkdir -p {prefs} && cp /data/local/tmp/prefs.xml {prefs}/{APP}_preferences.xml && chown -R {owner}:{owner} {prefs} "
+    sh(f"rm -rf {prefs} && mkdir -p {prefs} && cp /data/local/tmp/prefs.xml {prefs}/{APP}_preferences.xml && chown -R {owner}:{owner} {prefs} "
        f"&& chmod 771 {prefs} && chmod 660 {prefs}/*.xml && restorecon -R {prefs}")
     for name in ("RECORD_AUDIO", "CAMERA", "POST_NOTIFICATIONS", "ACCESS_FINE_LOCATION", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN"):
         sh(f"pm grant {APP} android.permission.{name}", check=False)
