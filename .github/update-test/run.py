@@ -129,15 +129,20 @@ def install(apk, overlay=False, home=False, unknown=True):
     sh("wm dismiss-keyguard", check=False)
     sh(f"am start -n {APP}/.MainActivity")
     wait(in_front, 60, "the app does not open")
-    if home:
-        time.sleep(5)               # the app turns its home screen on when it starts
-        print("home:", sh(f"cmd package set-home-activity {APP}/.HomeScreen").strip())
+    time.sleep(5)                   # the app turns its home screen on when it starts
+    launcher = f"{APP}/.HomeScreen" if home else "com.google.android.apps.nexuslauncher/.NexusLauncherActivity"
+    print("home:", home, sh(f"cmd package set-home-activity {launcher}").strip())
+    sh(f"am start -n {APP}/.MainActivity")
 
 
 def order(ha, apk, sha=None):
     with open(apk, "rb") as f:
         sha = sha or hashlib.sha256(f.read()).hexdigest()
-    ha.event("action", action="toast-message", payload={"message": f"vaca-update:{NEW}|{sha}|http://10.0.2.2:{WEB}/{os.path.basename(apk)}"})
+    def ask():
+        ha.event("action", action="toast-message", payload={"message": f"vaca-update:{NEW}|{sha}|http://10.0.2.2:{WEB}/{os.path.basename(apk)}"})
+        time.sleep(5)
+        return "App update: downloading" in log()
+    wait(ask, 60, "it does not listen to the order")
 
 
 def log():
@@ -179,9 +184,9 @@ def comes_back(**how):
     print("open again and connected as", again.version)
 
 
-def leaves_a_notification():
-    updates_alone()
-    time.sleep(10)
+def leaves_a_notification(**how):
+    updates_alone(**how)
+    time.sleep(15)
     print("in front without the permission:", in_front())
     assert in_front() or "App actualizada" in sh("dumpsys notification --noredact"), "neither open nor notified"
 
@@ -235,8 +240,8 @@ time.sleep(5)
 adb("wait-for-device")
 results = [
     scenario("updates and comes back with the permission", lambda: comes_back(overlay=True)),
-    scenario("updates and comes back as the home screen", lambda: comes_back(home=True)),
-    scenario("without either it leaves a notification", leaves_a_notification),
+    scenario("without it, it leaves a notification", leaves_a_notification),
+    scenario("without it, as the home screen", lambda: leaves_a_notification(home=True)),
     scenario("with the screen off", screen_off),
     scenario("without the permission to install, Android asks", asks),
     scenario("a damaged download changes nothing", lambda: refuses(NEW_APK, "0" * 64)),

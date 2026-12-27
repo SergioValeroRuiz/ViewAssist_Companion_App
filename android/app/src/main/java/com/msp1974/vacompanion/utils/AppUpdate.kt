@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -146,12 +145,12 @@ class AppUpdate(private val context: Context, private val scope: CoroutineScope)
         /** Without this permission of Android, somebody has to accept each update on the screen. */
         fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
-        /** Android only lets an app open itself with this permission, or as the home screen. */
-        fun canReopen(context: Context): Boolean {
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            val launcher = context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
-            return Settings.canDrawOverlays(context) || launcher?.activityInfo?.packageName == context.packageName
-        }
+        /** Android only lets an app open itself with this permission. Being the home screen is not enough. */
+        fun canReopen(context: Context): Boolean = Settings.canDrawOverlays(context)
+
+        /** The app is open: whatever asked to open it is no longer needed. */
+        fun opened(context: Context) =
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION)
 
         fun reopen(context: Context) {
             val wasInFront = prefs(context).getBoolean(REOPEN, false)
