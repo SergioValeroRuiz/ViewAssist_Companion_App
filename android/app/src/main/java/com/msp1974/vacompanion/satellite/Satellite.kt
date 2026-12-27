@@ -237,15 +237,19 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
     private val audioDeviceHandler = Handler(Looper.getMainLooper())
     private val audioDevicesChanged = Runnable {
         scope.launch {
-            if (state == SatelliteState.RUNNING) {
-                if (deviceInfo.refreshAudioDevices()) {
-                    Timber.d("Audio devices changed - sending capabilities")
-                    sendCapabilities()
-                }
-                // Connecting or removing a device can move the active input/output.
-                sendAudioSettingsIfChanged()
-            }
+            // Connecting or removing a device can move the active input/output.
+            if (state == SatelliteState.RUNNING) sendAudioDevices()
         }
+    }
+
+    // The lists always go first: HA looks up the ids in use in them, and one that it does not know
+    // yet (a speaker that has just connected) leaves its select as «unknown» until the next change.
+    private fun sendAudioDevices() {
+        if (deviceInfo.refreshAudioDevices()) {
+            Timber.d("Audio devices changed - sending capabilities")
+            sendCapabilities()
+        }
+        sendAudioSettingsIfChanged()
     }
 
     // The ids of the input and output in use (AudioDeviceInfo ids, as listed in the
@@ -1208,7 +1212,7 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
             }
             // The selected audio devices (-1 = automatic), whoever changed them - HA or the
             // on-device settings.
-            "audioInputId", "audioOutputId" -> sendAudioSettingsIfChanged()
+            "audioInputId", "audioOutputId" -> sendAudioDevices()
             // Granted after the satellite started (it is not requested outside onboarding), so
             // the wake word engine was skipped at startup - start it now.
             // Camera granted after startup - motion detection was skipped without it.
