@@ -66,10 +66,11 @@ data class BatteryState(
     val isCharging: Boolean = false,
     val usbCharge: Boolean = false,
     val acCharge: Boolean = false,
-    val level: Float = 0f
+    val level: Float = 0f,
+    val temperature: Float? = null
 ) {
     fun toMap(): Map<String, Any> {
-        return mapOf(
+        val map = mutableMapOf<String, Any>(
             "has_battery" to hasBattery,
             "on_battery" to onBattery,
             "is_charging" to isCharging,
@@ -77,6 +78,9 @@ data class BatteryState(
             "ac_charge" to acCharge,
             "level" to level
         )
+        // Not "temperature": that is the one of the room, from the devices that measure it
+        temperature?.let { map["battery_temperature"] = it }
+        return map
     }
 }
 
