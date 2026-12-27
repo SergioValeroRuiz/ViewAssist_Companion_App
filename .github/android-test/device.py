@@ -1,23 +1,22 @@
-"""Updates the app over Wi-Fi on a real Android, the way Home Assistant asks for it.
+"""What the tests on a real Android share: installing the app as it is on the Pixel, and playing Home Assistant.
 
-Usage: run.py OLD.apk NEW.apk OTHER_KEY.apk     (an emulator is running; OTHER_KEY is NEW signed with another key)
-Plays Home Assistant: connects to the app, sends it the order and serves the APK.
+An emulator is running. The app reaches what is served here at http://10.0.2.2:8099.
 """
 import functools
-import hashlib
 import http.server
 import json
 import os
 import re
 import socket
 import subprocess
-import sys
 import threading
 import time
 
 APP = "com.msp1974.vacompanion"
 PORT = 10800
 WEB = 8099
+# Of the log of the device, what is shown when a case fails
+INTERESTING = re.compile(r"App update|PackageInstaller|Music player|Voice |[Pp]ipeline|Background activity|AndroidRuntime: FATAL|FATAL")
 
 
 def adb(*args, check=True):
@@ -58,15 +57,19 @@ class HomeAssistant:
         self.socket = socket.create_connection(("127.0.0.1", PORT), timeout=20)
         self.file = self.socket.makefile("rb")
         self.version = None
+        self.lock = threading.Lock()
+        self.heard = []             # the kinds of message that the app has sent
         self.send("describe")
         self.read_until("info")
         self.send("run-satellite")
         self.event("settings", settings={"integration_version": "0.14.2", "min_required_apk_version": "0.14.2", "ha_port": WEB})
         threading.Thread(target=self.keep_alive, daemon=True).start()
 
-    def send(self, kind, data=None):
+    def send(self, kind, data=None, payload=b""):
         body = json.dumps(data or {}).encode()
-        self.socket.sendall(json.dumps({"type": kind, "version": "1.0.0", "data_length": len(body)}).encode() + b"\n" + body)
+        header = {"type": kind, "version": "1.0.0", "data_length": len(body), "payload_length": len(payload)}
+        with self.lock:             # the answers to its pings leave from another thread
+            self.socket.sendall(json.dumps(header).encode() + b"\n" + body + payload)
 
     def event(self, kind, **data):
         self.send("custom-event", {"event_type": kind, **data})
@@ -80,6 +83,7 @@ class HomeAssistant:
         self.file.read(header.get("payload_length") or 0)
         found = re.search(r"\d+\.\d+\.\d+\+casita\.\d+", json.dumps(data))
         self.version = found.group(0) if found else self.version
+        self.heard.append(header["type"])
         return header["type"]
 
     def read_until(self, kind):
@@ -137,22 +141,13 @@ def install(apk, overlay=False, home=False, unknown=True):
     sh(f"am start -n {APP}/.MainActivity")
 
 
-def order(ha, apk, sha=None):
-    with open(apk, "rb") as f:
-        sha = sha or hashlib.sha256(f.read()).hexdigest()
-    def ask():
-        ha.event("action", action="toast-message", payload={"message": f"vaca-update:{NEW}|{sha}|http://10.0.2.2:{WEB}/{os.path.basename(apk)}"})
-        time.sleep(5)
-        return "App update: downloading" in log()
-    wait(ask, 60, "it does not listen to the order")
-
-
 def log():
     return adb("logcat", "-d", "-v", "time")
 
 
 def scenario(name, function):
     print(f"\n=== {name}", flush=True)
+    adb("logcat", "-G", "8M", check=False)
     adb("logcat", "-c", check=False)
     try:
         function()
@@ -160,93 +155,21 @@ def scenario(name, function):
         return True
     except Exception as error:  # noqa: BLE001 - the others are still worth knowing
         print("FAILED:", type(error).__name__, error)
-        print("\n".join(x for x in log().splitlines()
-                        if re.search(r"App update|PackageInstaller|BackgroundLaunch|Background activity|AndroidRuntime|FATAL|ReceiverRestr", x))[-6000:])
+        print("\n".join(x for x in log().splitlines() if INTERESTING.search(x))[-6000:])
         sh("screencap -p /sdcard/s.png", check=False)
         adb("pull", "/sdcard/s.png", f"screenshots/{re.sub('[^a-z]+', '-', name.lower())}.png", check=False)
         return False
 
 
-def updates_alone(**how):
-    install(OLD_APK, **how)
-    ha = connect()
-    assert ha.version and ha.version.endswith(f".{OLD}"), ha.version
-    time.sleep(8)                   # until the satellite is running
-    order(ha, NEW_APK)
-    started = time.time()
-    wait(lambda: build() == NEW, 240, f"still on {build()}")
-    print(f"installed by itself in {time.time() - started:.0f} s")
+def serve(folder):
+    """Hands out the files of that folder, and leaves the device ready for the tests."""
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            print("served:", self.path, flush=True)
 
-
-def comes_back(**how):
-    updates_alone(**how)
-    wait(in_front, 60, "it did not open again")
-    again = connect()
-    assert again.version.endswith(f".{NEW}"), again.version
-    print("open again and connected as", again.version)
-
-
-def leaves_a_notification(**how):
-    updates_alone(**how)
-    time.sleep(15)
-    print("in front without the permission:", in_front())
-    assert in_front() or "App actualizada" in sh("dumpsys notification --noredact"), "neither open nor notified"
-
-
-def screen_off():
-    install(OLD_APK, overlay=True)
-    ha = connect()
-    time.sleep(8)
-    sh("input keyevent KEYCODE_SLEEP")
-    time.sleep(3)
-    order(ha, NEW_APK)
-    wait(lambda: build() == NEW, 240, f"still on {build()}")
-    again = connect()
-    assert again.version.endswith(f".{NEW}"), again.version
-
-
-def asks():
-    install(OLD_APK, overlay=True, unknown=False)
-    ha = connect()
-    time.sleep(8)
-    order(ha, NEW_APK)
-    wait(lambda: "PackageInstallerActivity" in "".join(x for x in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in x),
-         120, "Android does not ask")
-    assert build() == OLD
-
-
-def refuses(apk, sha=None):
-    install(OLD_APK, overlay=True)
-    ha = connect()
-    time.sleep(8)
-    order(ha, apk, sha)
-    said = wait(lambda: re.search(r"App update (failed|refused).*", log()), 240, "it said nothing")
-    print(said.group(0)[:200])
-    assert build() == OLD and in_front(), "it changed something"
-
-
-OLD_APK, NEW_APK, OTHER_APK = map(os.path.abspath, sys.argv[1:4])
-OLD, NEW = (int(re.search(r"(\d+)\.apk$", x).group(1)) for x in (OLD_APK, NEW_APK))
-
-
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        print("served:", self.path, flush=True)
-
-
-os.makedirs("screenshots", exist_ok=True)
-server = http.server.ThreadingHTTPServer(("0.0.0.0", WEB), functools.partial(Quiet, directory=os.path.dirname(NEW_APK)))
-threading.Thread(target=server.serve_forever, daemon=True).start()
-adb("root")
-time.sleep(5)
-adb("wait-for-device")
-results = [
-    scenario("updates and comes back with the permission", lambda: comes_back(overlay=True)),
-    scenario("without it, it leaves a notification", leaves_a_notification),
-    scenario("without it, as the home screen", lambda: leaves_a_notification(home=True)),
-    scenario("with the screen off", screen_off),
-    scenario("without the permission to install, Android asks", asks),
-    scenario("a damaged download changes nothing", lambda: refuses(NEW_APK, "0" * 64)),
-    scenario("an app signed by somebody else changes nothing", lambda: refuses(OTHER_APK)),
-]
-sys.exit(0 if all(results) else 1)
+    os.makedirs("screenshots", exist_ok=True)
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", WEB), functools.partial(Quiet, directory=folder))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    adb("root")
+    time.sleep(5)
+    adb("wait-for-device")

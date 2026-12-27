@@ -59,6 +59,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -560,6 +561,7 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
         VacaUdpBroadcast.instance?.reportInterruption(detection.score, level)
         cancelDetectionBuffer()
         audioStream?.abort()
+        audioStream = null
         audioPipeline?.stop()
         audioPipeline = null
         if (mediaManager.alarmPlayer.isSounding()) {
@@ -720,11 +722,35 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
         }
         audioStream = stream
         stream.audioStart(packet)
+        if (!stream.isActive && audioStream === stream) {
+            // The player could not be started, so this stream will never end by itself.
+            audioStream = null
+            releaseVoicePlayer(null, false)
+        }
     }
 
     suspend fun handleTranscribe(packet: WyomingPacket) {
         startAudioPipeline(PipelineStartMode.REQUESTED_BY_SERVER)
         audioPipeline?.processAudioPipelineMessage(packet)
+    }
+
+    /**
+     * The voice player keeps the music down from the moment the wake word is heard, and lets go when it
+     * has finished speaking. When a pipeline ends without an answer (cancelled, not understood, nothing
+     * to say) it never speaks, so it has to be let go here or the music stays down.
+     *
+     * [owner] is the pipeline that is expected to be there meanwhile, null for none: with another one
+     * running, the player is already its own.
+     */
+    private suspend fun releaseVoicePlayer(owner: SatelliteAudioPipeline?, answerComing: Boolean) {
+        if (answerComing) {
+            // Home Assistant can say that it has finished just before its audio starts.
+            withTimeoutOrNull(SatelliteAudioStream.CHUNK_TIMEOUT_MS.milliseconds) {
+                while (audioStream == null && audioPipeline === owner) delay(10.milliseconds)
+            }
+        }
+        // An audio stream that is playing lets go of the player itself when it ends.
+        if (audioStream == null && audioPipeline === owner) mediaManager.voicePlayer.stop()
     }
 
     @OptIn(ExperimentalAtomicApi::class)
@@ -780,8 +806,12 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
             }
 
             override fun onFinish(reason: PipelineEndReason, continueConversation: Boolean) {
+                // Replaced by a newer one, which looks after everything from here on.
+                val finished = this
+                if (audioPipeline != null && audioPipeline !== finished) return
                 Timber.i("Pipeline ended.  Restarting: $continueConversation")
                 cancelDetectionBuffer()
+                val answerComing = reason == PipelineEndReason.END_OF_PIPELINE && expectsTts && !ttsStreamActive
                 // A continuing conversation keeps other devices ducked until it really finishes.
                 // This device ducked the others when it won arbitration, so it always unducks them.
                 if (!(reason == PipelineEndReason.END_OF_PIPELINE && continueConversation)) {
@@ -791,10 +821,11 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
                     if (continueConversation) {
                         restartOnContinueConversation = true
                         scope.launch {
+                            releaseVoicePlayer(finished, answerComing)
                             while (mediaManager.voicePlayer.isRunning()) {
                                 delay(10.milliseconds)
                             }
-                            startAudioPipeline(PipelineStartMode.CONTINUE_CONVERSATION)
+                            if (audioPipeline === finished) startAudioPipeline(PipelineStartMode.CONTINUE_CONVERSATION)
                         }
                         return
                     } else {
@@ -805,6 +836,7 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
                     audioPipeline = null
 
                 }
+                scope.launch { releaseVoicePlayer(null, answerComing) }
                 if (reason == PipelineEndReason.ERRORED && config.wakeWordSound != "none") {
                     playErrorSound()
                 }
