@@ -63,7 +63,7 @@ class VoicePlayerService : Service(), EventListener {
 
     override fun onEventTriggered(event: Event) {
         if (event.eventName == "audioOutputId") {
-            mediaPlayer?.setPreferredDevice(AudioOutputRouter.resolvePreferredDevice(this, config))
+            mediaPlayer?.setPreferredDevice(AudioOutputRouter.resolveVoiceDevice(this, config))
         }
     }
 
@@ -96,7 +96,7 @@ class VoicePlayerService : Service(), EventListener {
                 )
             )
             .build()
-            .apply { setPreferredDevice(AudioOutputRouter.resolvePreferredDevice(this@VoicePlayerService, config)) }
+            .apply { setPreferredDevice(AudioOutputRouter.resolveVoiceDevice(this@VoicePlayerService, config)) }
     }
 
     fun start(rate: Int, width: Int, channels: Int) {

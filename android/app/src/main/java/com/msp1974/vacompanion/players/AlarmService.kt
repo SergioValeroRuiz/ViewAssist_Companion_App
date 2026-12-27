@@ -61,7 +61,7 @@ class AlarmService : Service(), EventListener {
             // Config events arrive on any thread, but ExoPlayer may only be used from its own
             // (main) thread.
             Handler(Looper.getMainLooper()).post {
-                mediaPlayer?.setPreferredAudioDevice(AudioOutputRouter.resolvePreferredDevice(this, config))
+                mediaPlayer?.setPreferredAudioDevice(AudioOutputRouter.resolveVoiceDevice(this, config))
             }
         }
     }
@@ -105,7 +105,7 @@ class AlarmService : Service(), EventListener {
         val player = ExoPlayer.Builder(this, createRenderersFactory())
             .setAudioAttributes(audioAttributes, false)
             .build().apply {
-                setPreferredAudioDevice(AudioOutputRouter.resolvePreferredDevice(this@AlarmService, config))
+                setPreferredAudioDevice(AudioOutputRouter.resolveVoiceDevice(this@AlarmService, config))
             }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -119,6 +119,8 @@ class AlarmService : Service(), EventListener {
     fun play(uri: Uri) {
         Timber.i("Alarm started: $uri")
         val player = mediaPlayer ?: return
+        // The player is kept between alarms, and a speaker may have been connected since.
+        player.setPreferredAudioDevice(AudioOutputRouter.resolveVoiceDevice(this, config))
 
         try {
             val mediaUri = if (uri.toString().isNotBlank()) {
