@@ -9,7 +9,7 @@ import tempfile
 import time
 import wave
 
-from device import WEB, connect, install, log, scenario, serve, wait
+from device import WEB, install, log, scenario, serve, steady, wait
 
 LOUD, RATE = 0.9, 22050
 
@@ -137,8 +137,7 @@ with wave.open(folder + "/song.wav", "wb") as song:
     song.writeframes(bytes(2 * 8000 * 900))
 serve(folder)
 install(os.path.abspath(sys.argv[1]))
-HA = connect()
-time.sleep(8)                       # until the satellite is running
+HA = steady()
 HA.event("action", action="play-media", payload={"url": f"http://10.0.2.2:{WEB}/song.wav", "volume": 100 * LOUD})
 time.sleep(5)
 sys.exit(0 if all([

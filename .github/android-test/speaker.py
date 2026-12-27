@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from device import connect, in_front, install, log, scenario, serve, sh, wait
+from device import in_front, install, log, scenario, serve, sh, steady, wait
 
 
 def order(address):
@@ -38,13 +38,13 @@ def bluetooth_off():
     order("EC:81:93:00:00:01")
     print(said("Bluetooth is off"))
     sh("cmd bluetooth_manager enable")
+    time.sleep(8)
 
 
 serve(tempfile.mkdtemp())
 install(os.path.abspath(sys.argv[1]))
 sh("cmd bluetooth_manager enable", check=False)
-HA = connect()
-time.sleep(8)                       # until the satellite is running
+HA = steady()
 sys.exit(0 if all([
     scenario("a speaker that is not paired", not_paired),
     scenario("a malformed order", malformed),

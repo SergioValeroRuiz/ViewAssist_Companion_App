@@ -59,6 +59,7 @@ class HomeAssistant:
         self.version = None
         self.lock = threading.Lock()
         self.heard = []             # the kinds of message that the app has sent
+        self.closed = False
         self.send("describe")
         self.read_until("info")
         self.send("run-satellite")
@@ -96,7 +97,7 @@ class HomeAssistant:
                 if self.read() == "ping":
                     self.send("pong", {"text": ""})
         except (OSError, ValueError):
-            pass
+            self.closed = True
 
 
 def connect():
@@ -106,6 +107,19 @@ def connect():
         except (OSError, ValueError):
             return None
     return wait(attempt, 120, "the app does not answer")
+
+
+def steady():
+    """Connected, and with the satellite running. As Home Assistant does, it connects again if the app hangs up."""
+    for _ in range(3):
+        ha = connect()
+        time.sleep(8)
+        if not ha.closed:
+            return ha
+        pid = sh(f"pidof {APP}", check=False).strip()
+        print("the app hung up; its process is", pid or "gone")
+        print("\n".join(x[:300] for x in log().splitlines() if APP in x or (pid and f"({pid.rjust(5)})" in x))[-6000:])
+    raise AssertionError("the app hangs up again and again")
 
 
 def install(apk, overlay=False, home=False, unknown=True):
