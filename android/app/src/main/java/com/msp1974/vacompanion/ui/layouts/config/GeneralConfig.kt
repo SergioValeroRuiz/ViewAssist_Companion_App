@@ -49,18 +49,20 @@ fun generalConfig(vm: VAViewModel): ConfigSection {
                 Icons.Default.Fullscreen, key = FixedScreen.KEY,
                 get = { FixedScreen.isOn(context) }, set = { FixedScreen.set(context, it) }),
 
+            ConfigItem.Action(BEHAVIOUR, "Update without asking",
+                "Android only lets the app install its own updates by itself with the permission " +
+                    "\"Install unknown apps\". Tap to change",
+                Icons.Default.SystemUpdate,
+                value = { if (AppUpdate.canInstall(context)) "Yes" else "No" },
+                valueColor = { yesNoColor(AppUpdate.canInstall(context)) },
+                onClick = { openPermission(context, Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) }),
             ConfigItem.Action(BEHAVIOUR, "Reopen after updating",
                 "Updating closes the app. Android only lets it open again by itself with the permission " +
                     "\"Display over other apps\". Tap to change",
                 Icons.Default.Update,
                 value = { if (AppUpdate.canReopen(context)) "Yes" else "No" },
                 valueColor = { yesNoColor(AppUpdate.canReopen(context)) },
-                onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }),
+                onClick = { openPermission(context, Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }),
 
             ConfigItem.Info(NETWORK, "Wi-Fi Network (SSID)", null, Icons.Default.Wifi,
                 // Looked up again if the network connects or drops.
@@ -74,6 +76,9 @@ fun generalConfig(vm: VAViewModel): ConfigSection {
         )
     )
 }
+
+private fun openPermission(context: Application, screen: String) =
+    context.startActivity(Intent(screen, "package:${context.packageName}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
 private fun isDefaultLauncher(context: Application): Boolean {
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)

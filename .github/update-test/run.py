@@ -104,7 +104,7 @@ def connect():
     return wait(attempt, 120, "the app does not answer")
 
 
-def install(apk, overlay=False, home=False):
+def install(apk, overlay=False, home=False, unknown=True):
     """The app as it is on the Pixel: a fixed screen, set up long ago, with its permissions."""
     sh(f"am force-stop {APP}", check=False)
     sh(f"dpm remove-active-admin {APP}/.VACADeviceAdminReceiver", check=False)
@@ -125,6 +125,8 @@ def install(apk, overlay=False, home=False):
     sh(f"cmd notification allow_dnd {APP}")
     sh(f"dpm set-active-admin {APP}/.VACADeviceAdminReceiver", check=False)
     sh(f"appops set {APP} SYSTEM_ALERT_WINDOW {'allow' if overlay else 'default'}")
+    sh(f"appops set {APP} REQUEST_INSTALL_PACKAGES {'allow' if unknown else 'default'}")
+    sh("input keyevent KEYCODE_HOME")   # whatever the one before left on the screen
     sh("input keyevent KEYCODE_WAKEUP")
     sh("wm dismiss-keyguard", check=False)
     sh(f"am start -n {APP}/.MainActivity")
@@ -198,6 +200,16 @@ def screen_off():
     assert again.version.endswith(f".{NEW}"), again.version
 
 
+def asks():
+    install(OLD_APK, overlay=True, unknown=False)
+    ha = connect()
+    time.sleep(8)
+    order(ha, NEW_APK)
+    wait(lambda: "PackageInstallerActivity" in "".join(x for x in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in x),
+         120, "Android does not ask")
+    assert build() == OLD
+
+
 def refuses(apk, sha=None):
     install(OLD_APK, overlay=True)
     ha = connect()
@@ -228,6 +240,7 @@ results = [
     scenario("updates and comes back as the home screen", lambda: comes_back(home=True)),
     scenario("without either it leaves a notification", leaves_a_notification),
     scenario("with the screen off", screen_off),
+    scenario("without the permission to install, Android asks", asks),
     scenario("a damaged download changes nothing", lambda: refuses(NEW_APK, "0" * 64)),
     scenario("an app signed by somebody else changes nothing", lambda: refuses(OTHER_APK)),
 ]

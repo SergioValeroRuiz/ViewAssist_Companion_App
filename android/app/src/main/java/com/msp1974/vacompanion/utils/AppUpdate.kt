@@ -34,8 +34,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * toast-message action whose text is
  *   vaca-update:<build>|<sha256>|<url>
  *
- * From Android 12 an app may update itself without anybody touching the device; before that, Android
- * asks. Either way Android itself refuses an APK that is not signed with the key of this one.
+ * From Android 12 an app may update itself without anybody touching the device, if it has the
+ * permission "Install unknown apps"; otherwise Android asks. Either way Android itself refuses an APK that is not signed with the key of this one.
  */
 class AppUpdate(private val context: Context, private val scope: CoroutineScope) {
 
@@ -143,6 +143,9 @@ class AppUpdate(private val context: Context, private val scope: CoroutineScope)
             prefs(context).edit(commit = true) { putBoolean(REOPEN, inFront) }
         }
 
+        /** Without this permission of Android, somebody has to accept each update on the screen. */
+        fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
+
         /** Android only lets an app open itself with this permission, or as the home screen. */
         fun canReopen(context: Context): Boolean {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -196,6 +199,8 @@ class AppUpdateReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Timber.i("App update: installed")
+            // Somebody said no on the screen, or it was left halfway and this one replaces it.
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Timber.i("App update: cancelled")
             else -> {
                 val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Timber.e("App update refused by Android: $status $why")
