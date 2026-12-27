@@ -561,6 +561,7 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
         VacaUdpBroadcast.instance?.reportInterruption(detection.score, level)
         cancelDetectionBuffer()
         audioStream?.abort()
+        audioStream = null
         audioPipeline?.stop()
         audioPipeline = null
         if (mediaManager.alarmPlayer.isSounding()) {

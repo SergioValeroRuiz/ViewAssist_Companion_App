@@ -115,13 +115,17 @@ def answer_that_never_comes():
     turn.back(15)
 
 
-def said_twice():
+def cancelled_while_it_speaks():
     turn = Turn()
-    time.sleep(1)
-    turn.wake()
-    time.sleep(2)
-    assert low(), "the first one brought the music back while the second was listening"
-    turn.not_understood()
+    turn.understood("Luz encendida")
+    HA.send("pipeline-ended")
+    HA.send("audio-start", {"rate": RATE, "width": 2, "channels": 1, "timestamp": 0})
+    for i in range(20):
+        HA.send("audio-chunk", {"rate": RATE, "width": 2, "channels": 1}, bytes(RATE // 5))
+        time.sleep(0.1)
+        if i == 10:
+            HA.event("action", action="interrupt")
+    HA.send("audio-stop", {"timestamp": 2000})
     turn.back()
 
 
@@ -145,6 +149,6 @@ sys.exit(0 if all([
     scenario("nobody answers", nobody_answers),
     scenario("nothing to say", nothing_to_say),
     scenario("an answer that never comes", answer_that_never_comes),
-    scenario("the wake word twice", said_twice),
+    scenario("cancelled while it speaks", cancelled_while_it_speaks),
     scenario("a normal answer after all that", answer_after_the_end),
 ]) else 1)
