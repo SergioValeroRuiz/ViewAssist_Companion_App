@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.core.net.toUri
 import com.msp1974.vacompanion.audio.AudioDSP
 import com.msp1974.vacompanion.audio.AudioOutputRouter
+import com.msp1974.vacompanion.audio.BluetoothSpeaker
 import com.msp1974.vacompanion.audio.DetectionBuffer
 import com.msp1974.vacompanion.audio.MicLevelMonitor
 import com.msp1974.vacompanion.audio.MicrophoneAudioStream
@@ -157,6 +158,8 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
     )
 
     private val appUpdate = AppUpdate(context, scope)
+
+    private val bluetoothSpeaker = BluetoothSpeaker(context, config, scope)
 
     suspend fun start() {
         // Add config change listeners
@@ -891,7 +894,8 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
                 "play-media", "play", "pause", "stop", "set-volume" -> { handleMediaPlayerAction(action, payloadStr) }
                 "toast-message" -> if (payloadStr.isNotEmpty()) {
                     val msg = Json.parseToJsonElement(payloadStr).jsonObject["message"]?.jsonPrimitive?.content ?: ""
-                    if (!wakeCapture.handleCommand(msg) && !appUpdate.handleCommand(msg)) BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, msg)
+                    val command = wakeCapture.handleCommand(msg) || appUpdate.handleCommand(msg) || bluetoothSpeaker.handleCommand(msg)
+                    if (!command) BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, msg)
                 }
                 "interrupt" -> {
                     Timber.d("Interrupt received - treating as stop word")

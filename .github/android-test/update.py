@@ -15,6 +15,7 @@ OLD, NEW = (int(re.search(r"(\d+)\.apk$", x).group(1)) for x in (OLD_APK, NEW_AP
 
 
 def order(ha, apk, sha=None):
+    time.sleep(20)      # Android asks for permission again if the last update by itself was less than 30 seconds ago
     with open(apk, "rb") as f:
         sha = sha or hashlib.sha256(f.read()).hexdigest()
     def ask():
