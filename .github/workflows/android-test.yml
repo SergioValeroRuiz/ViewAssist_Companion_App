@@ -1,26 +1,29 @@
-name: Update over Wi-Fi
+name: On a real Android
 
-# Installs one of our versions on a real Android 13, updates it the way Home Assistant does and checks
-# that it comes back. Only when something of the update changes.
+# Installs the app on a real Android 13 and plays Home Assistant: the music comes back up after every turn,
+# and the app updates itself over Wi-Fi and comes back. Only when something of that changes.
 on:
   pull_request:
     branches: ["casita/**"]
     paths:
-      - ".github/update-test/**"
-      - ".github/workflows/update-test.yml"
+      - ".github/android-test/**"
+      - ".github/workflows/android-test.yml"
       - "android/app/build.gradle.kts"
       - "android/app/src/main/AndroidManifest.xml"
       - "android/app/src/main/java/com/msp1974/vacompanion/utils/AppUpdate.kt"
+      - "android/app/src/main/java/com/msp1974/vacompanion/players/**"
+      - "android/app/src/main/java/com/msp1974/vacompanion/satellite/**"
+      - "android/app/src/main/java/com/msp1974/vacompanion/sendspin/**"
 
 permissions:
   contents: read
 
 concurrency:
-  group: update-${{ github.ref }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  update:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -39,7 +42,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apks
-          key: apks-${{ hashFiles('android/**', '.github/workflows/update-test.yml') }}
+          key: apks-${{ hashFiles('android/**', '.github/workflows/android-test.yml') }}
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
@@ -81,7 +84,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
-      - name: Update it
+      - name: Try it
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 33
@@ -90,7 +93,8 @@ jobs:
           disk-size: 6G
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: python3 .github/update-test/run.py apks/vaca-100001.apk apks/vaca-100002.apk apks/other-100002.apk
+          # Both, even if the first one fails
+          script: python3 .github/android-test/music.py apks/vaca-100001.apk; MUSIC=$?; python3 .github/android-test/update.py apks/vaca-100001.apk apks/vaca-100002.apk apks/other-100002.apk && exit $MUSIC
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()

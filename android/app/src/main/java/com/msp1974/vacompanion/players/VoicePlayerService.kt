@@ -231,6 +231,9 @@ class VoicePlayerService : Service(), EventListener {
         stop(true)
         abandonAudioFocus()
         sInstance = null
+        // Whoever turned the music down for it can turn it up again: with the player gone, nothing else will tell them.
+        MusicPlayerService.sInstance?.onVoicePlaybackEnded()
+        config.eventBroadcaster.notifyEvent(Event("voicePlaybackEnded", "", ""))
         super.onDestroy()
     }
 

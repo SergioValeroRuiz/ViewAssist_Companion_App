@@ -94,6 +94,9 @@ abstract class SatelliteAudioPipeline(
     // Set by the satellite once the TTS audio stream has begun, which can take longer than the
     // time allowed in AWAITING_TTS.
     @Volatile var ttsStreamActive = false
+    // Home Assistant has announced an answer, so its audio is still to come.
+    @Volatile var expectsTts = false
+        private set
     var stageStartTime: Long = System.currentTimeMillis()
     var pipelineStartMode: PipelineStartMode = PipelineStartMode.WAKE_WORD_DETECTED
     var pipelineStage = PipelineStage.INIT
@@ -266,6 +269,7 @@ abstract class SatelliteAudioPipeline(
     internal fun handleSynthesize(packet: WyomingPacket) {
         val text = packet.getProp("text")
         if (text.isNotEmpty()) {
+            expectsTts = true
             onResponseTranscript(pipelineId, text)
         }
     }
