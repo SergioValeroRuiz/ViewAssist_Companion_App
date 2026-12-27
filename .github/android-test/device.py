@@ -59,6 +59,7 @@ class HomeAssistant:
         self.version = None
         self.lock = threading.Lock()
         self.heard = []             # the kinds of message that the app has sent
+        self.sensors = {}           # the last value of each one
         self.closed = False
         self.send("describe")
         self.read_until("info")
@@ -85,6 +86,8 @@ class HomeAssistant:
         found = re.search(r"\d+\.\d+\.\d+\+casita\.\d+", json.dumps(data))
         self.version = found.group(0) if found else self.version
         self.heard.append(header["type"])
+        if data.get("event_type") == "status":
+            self.sensors.update((data.get("data") or {}).get("sensors") or {})
         return header["type"]
 
     def read_until(self, kind):
