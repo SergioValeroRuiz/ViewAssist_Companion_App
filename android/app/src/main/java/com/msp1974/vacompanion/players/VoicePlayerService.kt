@@ -7,10 +7,12 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.IBinder
 import androidx.media3.common.util.UnstableApi
 import com.msp1974.vacompanion.audio.AudioOutputRouter
+import com.msp1974.vacompanion.audio.PlayedAudio
 import com.msp1974.vacompanion.device.DeviceManager
 import com.msp1974.vacompanion.utils.Event
 import com.msp1974.vacompanion.utils.EventListener
@@ -32,6 +34,10 @@ class VoicePlayerService : Service(), EventListener {
     private var mediaPlayer: AudioTrack? = null
     private var focusRequest: AudioFocusRequest? = null
     var hasAudioFocus = false
+
+    // Kept so that the microphone can leave the assistant's own voice out of what it hears.
+    private val played = PlayedAudio.voice
+    private val timestamp = AudioTimestamp()
 
     var isReady = false
     var isPlaying = false
@@ -101,6 +107,9 @@ class VoicePlayerService : Service(), EventListener {
         releaseTrack()
         mediaPlayer = createPlayer(rate, width, channels)
         mediaPlayer?.setVolume(1.0f)
+        played.gain = 1.0f
+        // Only 16-bit audio can be kept. Assist never sends anything else.
+        if (width == 2) played.start(rate, if (channels == 1) 1 else 2)
 
         try {
             mediaPlayer?.play()
@@ -117,12 +126,25 @@ class VoicePlayerService : Service(), EventListener {
         }
         try {
             isPlaying = true
+            // First, as the track plays while it is being written to.
+            played.write(buffer)
             val writeResult = mediaPlayer?.write(buffer, 0, buffer.size) ?: 0
             if (writeResult < 0) {
                 Timber.w("AudioTrack write failed with code $writeResult")
             }
+            reportPlayed()
         } catch (e: Exception) {
             Timber.e("Error writing voice audio: $e")
+        }
+    }
+
+    // The timestamp says when a frame is really heard; not every device has one, least of all at the start.
+    private fun reportPlayed() {
+        val track = mediaPlayer ?: return
+        if (track.getTimestamp(timestamp)) {
+            played.onPlayed(timestamp.framePosition, timestamp.nanoTime)
+        } else {
+            played.onPlayed(track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL, System.nanoTime())
         }
     }
 
@@ -151,6 +173,7 @@ class VoicePlayerService : Service(), EventListener {
         isPlaying = false
         val track = mediaPlayer ?: return
         mediaPlayer = null
+        played.stop()
         try {
             track.release()
         } catch (e: Exception) {
@@ -183,6 +206,7 @@ class VoicePlayerService : Service(), EventListener {
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                         hasAudioFocus = false
                         mediaPlayer?.setVolume(0.2f)
+                        played.gain = 0.2f
                     }
                 }
             }

@@ -23,12 +23,14 @@ fun yesNoColor(value: Boolean): Color = if (value) CustomColours.GREEN else Cust
 fun enhancementSourceLabel(source: String): String = when (source) {
     AudioEffectSource.ANDROID -> "Android"
     AudioEffectSource.WEBRTC -> "WebRTC"
+    AudioEffectSource.APP -> "App"
     else -> "Not Available"
 }
 
 fun enhancementSourceColor(source: String): Color = when (source) {
     AudioEffectSource.ANDROID -> CustomColours.GREEN
     AudioEffectSource.WEBRTC -> CustomColours.GREEN
+    AudioEffectSource.APP -> CustomColours.GREEN
     else -> CustomColours.RED
 }
 

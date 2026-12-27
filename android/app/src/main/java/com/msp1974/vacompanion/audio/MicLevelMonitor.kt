@@ -3,7 +3,8 @@ package com.msp1974.vacompanion.audio
 import kotlin.math.log10
 
 /**
- * How loud the microphone has been lately, measured on the raw signal before any processing.
+ * How loud the microphone has been lately, measured before any processing
+ * but [EchoCanceller]'s, so that a device playing music isn't taken for the one nearest to you.
  * That matters: WebRTC's gain control brings whatever it is given up to speech loudness, so only
  * the raw level says how loud (and so how near) the speaker was.
  *

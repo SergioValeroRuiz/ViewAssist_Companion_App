@@ -7,6 +7,7 @@ Fork de [msp1974/ViewAssist_Companion_App](https://github.com/msp1974/ViewAssist
 - **Errores de «Hola casita»:** manda al Home Assistant de casa los audios en los que la palabra salta sola o no se oye. Apagado hasta que Home Assistant le da la dirección.
 - **Sin Firebase** (estadísticas y avisos de fallos) y sin el aviso de versión nueva de GitHub.
 - **Pixel 4a (5G) y POCO X3 Pro:** ya saben su ID. La app puede vibrar.
+- **Te oye con música:** quita del micro la música de Music Assistant y la voz de la casa que suenan por el propio móvil. Interruptor «Echo cancellation» (ajustes de la app, Experimental), encendido de serie. No quita la tele ni los vídeos de la pantalla.
 - **Interruptor «Fixed screen»** (ajustes de la app, General). Apagado, que es como viene, la app es una más: no se ofrece como pantalla de inicio, no sale con el móvil bloqueado, no toca brillo, alarmas, notificaciones ni wifi, no se vuelve a abrir sola y «Close App», en su aviso, la cierra. Encendido, el móvil se queda como pantalla fija. Se cambia cuando se quiera, sin reinstalar.
 
 ## Ramas

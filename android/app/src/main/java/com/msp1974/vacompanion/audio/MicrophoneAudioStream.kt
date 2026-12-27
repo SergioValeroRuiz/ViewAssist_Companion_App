@@ -42,7 +42,7 @@ class MicrophoneAudioStream(
     private val deviceManager: DeviceManager,
     scope: CoroutineScope,
 ) {
-    /** How loud the microphone has been lately, measured on the raw signal before any processing. */
+    /** How loud the microphone has been lately, measured before WebRTC levels the signal. */
     val level = MicLevelMonitor()
 
     /** Turns the microphone right down while a sound the device plays itself (the wake sound) is heard. */

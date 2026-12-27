@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.SystemClock
+import com.msp1974.vacompanion.audio.PlayedAudio
 import timber.log.Timber
 import java.nio.ByteBuffer
 
@@ -22,6 +23,9 @@ class SendspinAudioOutput {
 
     private val lock = Any()
     private var track: AudioTrack? = null
+
+    // Kept so that the microphone can leave this music out of what it hears.
+    private val played = PlayedAudio.music
 
     @Volatile
     var isStarted = false
@@ -66,6 +70,7 @@ class SendspinAudioOutput {
                 existing.pause()
                 existing.flush()
                 resetProgress()
+                played.start(sampleRate, channels)
                 existing.setVolume(gain)
                 existing.play()
                 isStarted = true
@@ -116,6 +121,7 @@ class SendspinAudioOutput {
         newTrack.setPreferredDevice(preferredDevice)
         newTrack.setVolume(gain)
         resetProgress()
+        played.start(sampleRate, channels)
         newTrack.play()
         track = newTrack
         isStarted = true
@@ -165,6 +171,7 @@ class SendspinAudioOutput {
             consumed -= partialFrame
             buffer.position(startPosition + consumed)
         }
+        if (consumed > 0) played.write(buffer, startPosition, consumed)
         return consumed
     }
 
@@ -187,6 +194,7 @@ class SendspinAudioOutput {
             presented = headFrames
             atUs = System.nanoTime() / 1000
         }
+        played.onPlayed(presented, atUs * 1000)
         val delta = presented - lastPresented
         if (delta <= 0) return null
         lastPresented = presented
@@ -195,6 +203,7 @@ class SendspinAudioOutput {
 
     fun setGain(value: Float) {
         gain = value.coerceIn(0f, 1f)
+        played.gain = gain
         runCatching { track?.setVolume(gain) }
     }
 
@@ -212,6 +221,7 @@ class SendspinAudioOutput {
                 t.pause()
                 t.flush()
                 resetProgress()
+                played.stop()
             } catch (e: Exception) {
                 Timber.w(e, "Sendspin: pausing AudioTrack failed, releasing it")
                 releaseLocked()
@@ -244,6 +254,7 @@ class SendspinAudioOutput {
     private fun releaseLocked() {
         val t = track ?: return
         track = null
+        played.stop()
         runCatching { t.pause() }
         runCatching { t.flush() }
         runCatching { t.release() }

@@ -249,6 +249,16 @@ class APPConfig @Inject constructor(val context: Context) {
             if (old != value) eventBroadcaster.notifyEvent(Event("suppressWakeSound", old, value))
         }
 
+    // Take what this device plays out of what its microphone hears (EchoCanceller).
+    // Stored on the device, so it survives a restart; HA can also push it.
+    var echoCancellation: Boolean
+        get() = this.sharedPrefs.getBoolean("echo_cancellation", true)
+        set(value) {
+            val old = echoCancellation
+            this.sharedPrefs.edit { putBoolean("echo_cancellation", value) }
+            if (old != value) eventBroadcaster.notifyEvent(Event("echoCancellation", old, value))
+        }
+
     var micGain: Int by Delegates.observable(DEFAULT_MIC_GAIN) { property, oldValue, newValue ->
         onValueChangedListener(property, oldValue, newValue)
     }
@@ -632,6 +642,7 @@ class APPConfig @Inject constructor(val context: Context) {
         settings["screen_orientation_mode"]?.jsonPrimitive?.contentOrNull?.let { screenOrientationMode = it }
         settings["continue_conversation"]?.jsonPrimitive?.booleanOrNull?.let { continueConversation = it }
         settings["suppress_wake_sound"]?.jsonPrimitive?.booleanOrNull?.let { suppressWakeSound = it }
+        settings["echo_cancellation"]?.jsonPrimitive?.booleanOrNull?.let { echoCancellation = it }
         settings["mic_min_level"]?.jsonPrimitive?.intOrNull?.let { micMinLevel = it }
         settings["quick_actions"]?.jsonPrimitive?.booleanOrNull?.let { enableQuickActions = it }
         settings["custom_files"]?.let { customFiles = it }
