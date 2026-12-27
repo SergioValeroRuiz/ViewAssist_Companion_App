@@ -41,6 +41,11 @@ class SendspinAudioOutput {
     private var lastHead = 0L
     private val timestamp = AudioTimestamp()
 
+    // Only while the sound goes to a Bluetooth speaker, whose timestamps are not steady.
+    private var clock: PresentationClock? = null
+    private var nextRouteCheckMs = 0L
+    private var nextReportMs = 0L
+
     @Volatile
     private var gain = 1f
 
@@ -183,7 +188,7 @@ class SendspinAudioOutput {
         // The AudioTrack timestamp pairs a frame position with the exact moment it was
         // presented; the playback head is only a fallback for drivers that don't provide one.
         val presented: Long
-        val atUs: Long
+        var atUs: Long
         if (runCatching { t.getTimestamp(timestamp) }.getOrDefault(false)) {
             presented = timestamp.framePosition
             atUs = timestamp.nanoTime / 1000
@@ -194,11 +199,29 @@ class SendspinAudioOutput {
             presented = headFrames
             atUs = System.nanoTime() / 1000
         }
+        checkRoute(t)
+        clock?.let { atUs = it.steady(presented, atUs) }
         played.onPlayed(presented, atUs * 1000)
         val delta = presented - lastPresented
         if (delta <= 0) return null
         lastPresented = presented
         Played(delta, atUs)
+    }
+
+    private fun checkRoute(t: AudioTrack) {
+        val now = SystemClock.elapsedRealtime()
+        if (now < nextRouteCheckMs) return
+        nextRouteCheckMs = now + ROUTE_CHECK_MS
+        val bluetooth = t.routedDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        if (bluetooth != (clock != null)) {
+            clock = if (bluetooth) PresentationClock(sampleRate) else null
+            nextReportMs = now + REPORT_MS
+            Timber.i("Sendspin: ${if (bluetooth) "through" else "no longer through"} a Bluetooth speaker")
+        }
+        clock?.takeIf { now >= nextReportMs }?.let {
+            nextReportMs = now + REPORT_MS
+            Timber.i("Sendspin: Bluetooth timestamps swing ${it.takeSwingUs() / 1000} ms, ${t.underrunCount} underruns")
+        }
     }
 
     fun setGain(value: Float) {
@@ -240,6 +263,8 @@ class SendspinAudioOutput {
         lastPresented = 0
         headFrames = 0
         lastHead = 0
+        clock = null
+        nextRouteCheckMs = 0
     }
 
     private fun markDead(t: AudioTrack) {
@@ -273,5 +298,7 @@ class SendspinAudioOutput {
         private const val IDLE_WAIT_MS = 10
         private const val MAX_WRITE_WAIT_MS = 2000
         private const val WRITE_RETRY_MS = 3L
+        private const val ROUTE_CHECK_MS = 500L
+        private const val REPORT_MS = 10_000L
     }
 }
