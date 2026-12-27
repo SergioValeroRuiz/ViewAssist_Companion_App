@@ -1,6 +1,7 @@
 package com.msp1974.vacompanion
 
 import com.msp1974.vacompanion.device.FixedScreen
+import com.msp1974.vacompanion.utils.AppUpdate
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -137,6 +138,7 @@ class MainActivity : AppCompatActivity(), EventListener, ComponentCallbacks2 {
         )
 
         FixedScreen.applyHomeScreen(this)
+        AppUpdate.opened(this)
         screen = ScreenUtils(this, config)
         // The orientation is otherwise only applied when the setting changes, so a new Activity
         // would start with the manifest default whatever mode is configured.

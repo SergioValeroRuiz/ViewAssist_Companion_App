@@ -606,8 +606,8 @@ class VAViewModel @Inject constructor(
                 } else {
                     showUpdateDialog(
                         VADialog(
-                            title = "Up to Date",
-                            message = "You are already using the latest version of View Assist Companion (v$current).",
+                            title = "Updates",
+                            message = "Installed: v$current. New versions of this custom build are announced and installed from Home Assistant.",
                             confirmText = "OK",
                             dismissText = "",
                             confirmCallback = {},

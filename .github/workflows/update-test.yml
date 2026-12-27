@@ -1,0 +1,101 @@
+name: Update over Wi-Fi
+
+# Installs one of our versions on a real Android 13, updates it the way Home Assistant does and checks
+# that it comes back. Only when something of the update changes.
+on:
+  pull_request:
+    branches: ["casita/**"]
+    paths:
+      - ".github/update-test/**"
+      - ".github/workflows/update-test.yml"
+      - "android/app/build.gradle.kts"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "android/app/src/main/java/com/msp1974/vacompanion/utils/AppUpdate.kt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      KEYSTORE_FILE: ${{ github.workspace }}/throwaway.jks
+      KEYSTORE_PASSWORD: throwaway
+      KEY_ALIAS: throwaway
+      KEY_PASSWORD: throwaway
+    steps:
+      # Actions are pinned to a commit: a tag can be moved to different code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: The two versions of last time, if the app has not changed
+        id: apks
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apks
+          key: apks-${{ hashFiles('android/**', '.github/workflows/update-test.yml') }}
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - name: Build two versions, and one signed by somebody else
+        if: steps.apks.outputs.cache-hit != 'true'
+        run: |
+          key() { keytool -genkeypair -keystore "$1" -storepass throwaway -keypass throwaway -alias throwaway \
+            -dname "CN=$2" -keyalg RSA -keysize 2048 -validity 1; }
+          key "$KEYSTORE_FILE" throwaway
+          key other.jks other
+          sed -n '/google-services/,/^ *JSON$/p' .github/workflows/casita-apk.yml | sed '1d;$d' > android/app/google-services.json
+          mkdir -p apks
+          cd android
+          # The emulator has the processor of a PC, not the one of a phone.
+          sed -i 's/abiFilters.add("armeabi-v7a")/abiFilters.add("x86_64")/' app/build.gradle.kts sendspin/build.gradle.kts
+          for CODE in 100001 100002; do
+            echo "VERSION_CODE=$((CODE - 1))" > version.properties
+            ./gradlew --no-daemon :app:assembleRelease -x :app:uploadCrashlyticsMappingFileRelease
+            cp app/build/outputs/apk/release/*.apk "../apks/vaca-$CODE.apk"
+          done
+          cd ..
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          "$APKSIGNER" sign --ks other.jks --ks-key-alias throwaway --ks-pass pass:throwaway --out apks/other-100002.apk apks/vaca-100002.apk
+          ls -l apks
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.apks.outputs.cache-hit != 'true'
+        with:
+          path: apks
+          key: ${{ steps.apks.outputs.cache-primary-key }}
+
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Update it
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disk-size: 6G
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: python3 .github/update-test/run.py apks/vaca-100001.apk apks/vaca-100002.apk apks/other-100002.apk
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 3
