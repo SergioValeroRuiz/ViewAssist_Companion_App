@@ -185,7 +185,7 @@ A wake word said while a device is responding is, for that device, an interrupti
 
 ## Level and calibration
 
-The level compared is the **raw microphone level before any processing** (WebRTC's gain control would
+The level compared is the **microphone level before any processing but echo cancellation** (WebRTC's gain control would
 level everything up to speech loudness): the loudest 80 ms frame in the last 2 s, from
 `MicLevelMonitor`, plus this device's **calibration offset**.
 

@@ -13,6 +13,10 @@ fun experimentalConfig(vm: VAViewModel): ConfigSection {
     val c = vm.config
     return ConfigSection(
         "Experimental", Icons.Default.Science, listOf(
+            ConfigItem.Toggle(VOICE, "Echo cancellation",
+                "Take the music and the voice this device plays out of what its microphone hears, so it understands you over them. Other sounds in the room, such as the TV, and videos on the dashboard are not removed",
+                Icons.Default.Hearing, key = "echo_cancellation",
+                get = { c.echoCancellation }, set = { c.echoCancellation = it }),
             ConfigItem.Toggle(VOICE, "Suppress wake sound",
                 "Turn the microphone right down while the wake sound plays. Use this when the sound is a spoken one, such as 'how can i help?', so it isn't heard as part of your command",
                 Icons.Default.MicOff, key = "suppress_wake_sound",

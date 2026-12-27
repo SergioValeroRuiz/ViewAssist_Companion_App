@@ -12,8 +12,8 @@ import kotlin.math.roundToInt
  *
  * Its output level is fixed, so the `mic_gain` setting is applied afterwards with [applyGainDb].
  *
- * Echo cancellation is left off: it needs the speaker's output fed in as a reference, which the
- * app doesn't do, and without one it only costs CPU.
+ * WebRTC's echo cancellation is left off. [EchoCanceller] does that instead: WebRTC's also mutes the
+ * microphone while it suspects echo, and with it the wake word said over music.
  */
 class WebRtcMicProcessor(
     private val processFrame: (samples: ShortArray, offset: Int) -> Int,

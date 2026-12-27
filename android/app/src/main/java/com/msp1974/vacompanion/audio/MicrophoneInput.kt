@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioRecord
+import android.media.AudioTimestamp
 import android.media.audiofx.AcousticEchoCanceler
 import androidx.annotation.RequiresPermission
 import com.msp1974.vacompanion.device.DeviceManager
@@ -16,13 +17,14 @@ object AudioEffectSource {
     const val UNAVAILABLE = "Unavailable"
     const val ANDROID = "Operating System"
     const val WEBRTC = "WebRTC"
+    const val APP = "App"
 }
 
 class MicrophoneInput (
     val context: Context,
     val deviceManager: DeviceManager,
     private val suppressor: MicSuppressor = MicSuppressor(),
-    // Fed every frame as it is read, before any processing, so the real loudness can be told.
+    // Fed every frame before WebRTC levels it, so the real loudness can be told.
     private val level: MicLevelMonitor? = null,
 ) : AutoCloseable {
 
@@ -41,13 +43,13 @@ class MicrophoneInput (
             private set
         var nsSource: String = AudioEffectSource.UNAVAILABLE
             private set
-        // Echo cancellation is only ever the platform's, so this is purely a hardware capability
-        // check - computed once since it can't change at runtime.
+        // Echo cancellation is EchoCanceller's, or the platform's if that is switched off.
         var aecSource: String  = AudioEffectSource.UNAVAILABLE
             private set
 
         // The `mic_gain` setting is clamped to this either side of 0 dB.
         private const val MIC_GAIN_LIMIT_DB = 10f
+        private const val NS_PER_SECOND = 1_000_000_000L
     }
 
     // Guards reads/writes of audioRecord: recreateAudioRecord() runs on the main thread (via
@@ -64,6 +66,11 @@ class MicrophoneInput (
     private var closed = false
 
     private var aec: AcousticEchoCanceler? = null
+
+    // Null while the setting is off.
+    private var echoCanceller: EchoCanceller? = null
+    private var framesRead = 0L
+    private val timestamp = AudioTimestamp()
 
     // Null if WebRTC could not be started on this device.
     private val webRtc: WebRtcMicProcessor? = WebRtcMicProcessor.create()
@@ -110,6 +117,7 @@ class MicrophoneInput (
         check(record.state == AudioRecord.STATE_INITIALIZED) {
             "Failed to initialize AudioRecord"
         }
+        framesRead = 0
         micController.applyPreferredDevice(record, preferred.device)
         setupAudioEffects(record)
 
@@ -152,10 +160,17 @@ class MicrophoneInput (
         // otherwise a concurrent recreateAudioRecord() swap could be observed as null right
         // after the check, throwing and permanently ending the caller's read loop. A mid-swap
         // read now just yields no audio for this frame, same as any other short read.
-        val audioRecord = synchronized(audioRecordLock) { this.audioRecord } ?: return ShortArray(0)
+        val audioRecord = synchronized(audioRecordLock) {
+            this.audioRecord?.also {
+                // The setting was changed while listening.
+                if (config.echoCancellation != (echoCanceller != null)) setupEchoCancellation(it)
+            }
+        } ?: return ShortArray(0)
         val readCount = audioRecord.read(audioBuffer, 0, audioBuffer.size)
         if (readCount > 0) {
-            val frame = audioBuffer.copyOfRange(0, readCount)
+            val heard = audioBuffer.copyOfRange(0, readCount)
+            // First of all, so that the level, the gate and the gain control see a voice and not the music.
+            val frame = echoCanceller?.process(heard, capturedAtNs(audioRecord, readCount)) ?: heard
             level?.update(frame, sampleRateInHz)
             if (applyEnhancement) {
                 // Too quiet to be speech: send silence, and leave WebRTC alone so its gain doesn't
@@ -171,6 +186,18 @@ class MicrophoneInput (
         return ShortArray(0)
     }
 
+    // When the first of the [count] samples just read was captured, in System.nanoTime() time.
+    private fun capturedAtNs(record: AudioRecord, count: Int): Long {
+        val first = framesRead
+        framesRead += count
+        val now = System.nanoTime()
+        if (record.getTimestamp(timestamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
+            val at = timestamp.nanoTime + (first - timestamp.framePosition) * NS_PER_SECOND / sampleRateInHz
+            if (at in now - NS_PER_SECOND..now) return at
+        }
+        return now - count * NS_PER_SECOND / sampleRateInHz
+    }
+
     fun readFloat(bufferSize: Int = VACAAudioFormat.DEFAULT_BUFFER_SIZE_IN_SHORTS): FloatArray {
         val audioBuffer = readShort(bufferSize)
 
@@ -181,13 +208,29 @@ class MicrophoneInput (
     }
 
     private fun setupAudioEffects(record: AudioRecord) {
-        val sessionId = record.audioSessionId
-
         // Gain control and noise suppression are WebRTC's. The platform's own are deliberately not
         // attached: two gain controls in a row would fight each other.
         agcSource = if (webRtc != null) AudioEffectSource.WEBRTC else AudioEffectSource.UNAVAILABLE
         nsSource = agcSource
+        setupEchoCancellation(record)
+
+        Timber.d(
+            "Audio enhancement - AGC: ${agcSource}, NS: ${nsSource}, AEC: ${aecSource}"
+        )
+    }
+
+    private fun setupEchoCancellation(record: AudioRecord) {
+        aec?.let { runCatching { it.release() } }
+        aec = null
         aecSource = AudioEffectSource.UNAVAILABLE
+
+        // One or the other: the platform's changes the echo in ways ours couldn't follow.
+        if (config.echoCancellation) {
+            if (echoCanceller == null) echoCanceller = EchoCanceller(log = { Timber.i("Echo cancellation: $it") })
+            aecSource = AudioEffectSource.APP
+            return
+        }
+        echoCanceller = null
 
         // Catch if issue with audio enhancements and do not load any platform effects.
         val skipHardwareEffects = UnsupportedFunctionsDevice.isIssueDevice(FunctionClasses.AUDIO_ENHANCEMENTS)
@@ -195,7 +238,7 @@ class MicrophoneInput (
         if (!skipHardwareEffects) {
             if (AcousticEchoCanceler.isAvailable()) {
                 try {
-                    aec = AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+                    aec = AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
                     if (aec != null) aecSource = AudioEffectSource.ANDROID
                 } catch (e: Exception) {
                     Timber.w("Failed to attach hardware AEC: ${e.message}")
@@ -204,10 +247,6 @@ class MicrophoneInput (
         } else {
             Timber.d("Skipping hardware audio enhancements on this device")
         }
-
-        Timber.d(
-            "Audio enhancement - AGC: ${agcSource}, NS: ${nsSource}, AEC: ${aecSource}"
-        )
     }
 
     override fun close() {
@@ -218,6 +257,7 @@ class MicrophoneInput (
         // the microphone) held open.
         runCatching { micController.stop() }
             .onFailure { Timber.w(it, "Error stopping microphone controller") }
+        runCatching { aec?.release() }
         runCatching { webRtc?.close() }
             .onFailure { Timber.w(it, "Error releasing WebRTC audio processing") }
 
