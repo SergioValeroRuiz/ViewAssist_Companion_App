@@ -27,3 +27,10 @@
 -dontwarn org.conscrypt.OpenSSLProvider
 
 -keep class ai.onnxruntime.** { *; }
+
+# Android holds preference listeners weakly, and R8 drops this field because nothing reads it. The
+# listener was then garbage collected, and settings such as the Sendspin player were saved but did
+# nothing until the app was restarted.
+-keepclassmembers class com.msp1974.vacompanion.settings.APPConfig {
+    *** prefListener;
+}
