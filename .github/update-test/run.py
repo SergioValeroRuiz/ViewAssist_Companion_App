@@ -108,6 +108,8 @@ def install(apk, overlay=False, home=False, unknown=True):
     """The app as it is on the Pixel: a fixed screen, set up long ago, with its permissions."""
     sh(f"am force-stop {APP}", check=False)
     adb("install", "-r", "-d", apk)     # as a device admin it cannot be uninstalled
+    time.sleep(5)
+    sh(f"am force-stop {APP}")          # installing it opens it too: it must start with the settings below
     prefs = f"/data/data/{APP}/shared_prefs"
     owner = sh(f"stat -c %U /data/data/{APP}").strip()
     xml = ('<?xml version="1.0" encoding="utf-8"?><map><boolean name="onboarded" value="true" />'
