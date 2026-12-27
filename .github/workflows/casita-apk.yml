@@ -122,6 +122,9 @@ jobs:
         if: env.SIGNED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          # What Home Assistant tells about this version. Of a pull request, its title.
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          NOTES=$(printf '%s\n' "$MESSAGE" | sed -e '/^Merge pull request/d' -e '/^[[:space:]]*$/d' | head -n1)
           gh release create "$NAME" "vaca-$NAME.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "$NAME" --notes "Built from $GITHUB_REF_NAME"
+            --prerelease --title "$NAME" --notes "${NOTES:-Built from $GITHUB_REF_NAME}"

@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import com.msp1974.vacompanion.BuildConfig
 import com.msp1974.vacompanion.device.DeviceManager
 import com.msp1974.vacompanion.device.authentication.HttpClientProvider
 import com.msp1974.vacompanion.settings.APPConfig
@@ -115,8 +116,9 @@ class Updater(val context: Context, private val deviceManager: DeviceManager) {
     }
 
     suspend fun isUpdateAvailable(version: String = ""): Boolean {
-        // Custom build: the GitHub releases lack wake capture and are signed with another key.
-        if (!usesHomeAssistant) return false
+        // Custom build: what the original integration and its GitHub offer is signed with another key.
+        // Ours arrive through AppUpdate.
+        if (BuildConfig.VERSION_NAME.contains("casita")) return false
         var release: LatestRelease
         try {
             if (version != "") {

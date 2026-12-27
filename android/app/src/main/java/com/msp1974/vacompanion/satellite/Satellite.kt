@@ -25,6 +25,7 @@ import com.msp1974.vacompanion.device.DeviceManager
 import com.msp1974.vacompanion.device.VolumeObserver
 import com.msp1974.vacompanion.ui.DiagnosticInfo
 import com.msp1974.vacompanion.audio.AudioInRouter
+import com.msp1974.vacompanion.utils.AppUpdate
 import com.msp1974.vacompanion.utils.Event
 import com.msp1974.vacompanion.utils.FirebaseManager
 import com.msp1974.vacompanion.utils.Helpers
@@ -153,6 +154,8 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
         busy = { audioPipeline != null || isResponding() || mediaManager.alarmPlayer.isSounding() },
         notify = { BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, it) },
     )
+
+    private val appUpdate = AppUpdate(context, scope)
 
     suspend fun start() {
         // Add config change listeners
@@ -856,7 +859,7 @@ abstract class Satellite(var context: Context, val deviceManager: DeviceManager,
                 "play-media", "play", "pause", "stop", "set-volume" -> { handleMediaPlayerAction(action, payloadStr) }
                 "toast-message" -> if (payloadStr.isNotEmpty()) {
                     val msg = Json.parseToJsonElement(payloadStr).jsonObject["message"]?.jsonPrimitive?.content ?: ""
-                    if (!wakeCapture.handleCommand(msg)) BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, msg)
+                    if (!wakeCapture.handleCommand(msg) && !appUpdate.handleCommand(msg)) BroadcastSender.sendBroadcast(context, BroadcastSender.TOAST_MESSAGE, msg)
                 }
                 "interrupt" -> {
                     Timber.d("Interrupt received - treating as stop word")

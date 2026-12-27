@@ -8,7 +8,9 @@ import android.provider.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.*
+import androidx.core.net.toUri
 import com.msp1974.vacompanion.ui.VAViewModel
+import com.msp1974.vacompanion.utils.AppUpdate
 import com.msp1974.vacompanion.utils.Helpers
 
 
@@ -46,6 +48,19 @@ fun generalConfig(vm: VAViewModel): ConfigSection {
                     "Off, it behaves like any other app",
                 Icons.Default.Fullscreen, key = FixedScreen.KEY,
                 get = { FixedScreen.isOn(context) }, set = { FixedScreen.set(context, it) }),
+
+            ConfigItem.Action(BEHAVIOUR, "Reopen after updating",
+                "Updating closes the app. Android only lets it open again by itself with the permission " +
+                    "\"Display over other apps\". Tap to change",
+                Icons.Default.Update,
+                value = { if (AppUpdate.canReopen(context)) "Yes" else "No" },
+                valueColor = { yesNoColor(AppUpdate.canReopen(context)) },
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }),
 
             ConfigItem.Info(NETWORK, "Wi-Fi Network (SSID)", null, Icons.Default.Wifi,
                 // Looked up again if the network connects or drops.

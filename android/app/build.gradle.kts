@@ -76,6 +76,8 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("release")
+            // 0.14.2+casita.100091: Home Assistant reads which of our builds each screen has.
+            versionNameSuffix = ".$code"
             ndk {
                 abiFilters.add("arm64-v8a")
                 abiFilters.add("armeabi-v7a")
