@@ -44,6 +44,7 @@ class VoicePlayerService : Service(), EventListener {
 
     companion object {
         var sInstance: VoicePlayerService? = null
+        const val EXTRA_ANSWER = "answer"
         const val DEFAULT_RATE = 22050
         const val DEFAULT_CHANNELS = 1
         const val DEFAULT_WIDTH = 2
@@ -63,15 +64,27 @@ class VoicePlayerService : Service(), EventListener {
 
     override fun onEventTriggered(event: Event) {
         if (event.eventName == "audioOutputId") {
-            mediaPlayer?.setPreferredDevice(AudioOutputRouter.resolvePreferredDevice(this, config))
+            mediaPlayer?.setPreferredDevice(AudioOutputRouter.resolveVoiceDevice(this, config))
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Also reached when the service is already running (see VoiceManager.start), where focus
         // may have been abandoned since.
-        if (!hasAudioFocus) requestAudioFocus()
+        if (intent?.getBooleanExtra(EXTRA_ANSWER, false) == true && config.notificationVolume == 0) {
+            giveTheMusicBack()
+        } else if (!hasAudioFocus) {
+            requestAudioFocus()
+        }
         return START_NOT_STICKY
+    }
+
+    // In silence the answer is only read on the screen: there is no voice to turn the music down for.
+    private fun giveTheMusicBack() {
+        if (!hasAudioFocus) return
+        abandonAudioFocus()
+        MusicPlayerService.sInstance?.onVoicePlaybackEnded()
+        config.eventBroadcaster.notifyEvent(Event("voicePlaybackEnded", "", ""))
     }
 
     private fun createPlayer(rate: Int, width: Int, channels: Int ): AudioTrack {
@@ -96,7 +109,7 @@ class VoicePlayerService : Service(), EventListener {
                 )
             )
             .build()
-            .apply { setPreferredDevice(AudioOutputRouter.resolvePreferredDevice(this@VoicePlayerService, config)) }
+            .apply { setPreferredDevice(AudioOutputRouter.resolveVoiceDevice(this@VoicePlayerService, config)) }
     }
 
     fun start(rate: Int, width: Int, channels: Int) {

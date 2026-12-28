@@ -10,8 +10,8 @@ import timber.log.Timber
 
 /**
  * Resolves [APPConfig.audioOutputId] (-1 = automatic, otherwise an [AudioDeviceInfo.getId])
- * into the actual device to route playback to. Used by every player - MusicPlayerService,
- * AlarmService, SoundEffectsPlayer, VoicePlayerService - via
+ * into the actual device to route playback to. Used by every player - the music ones with
+ * [resolvePreferredDevice]; AlarmService, SoundEffectsPlayer and VoicePlayerService with [resolveVoiceDevice] - via
  * `ExoPlayer.setPreferredAudioDevice()`/`AudioTrack.setPreferredDevice()`, so output routing
  * stays centralized and consistent rather than each player resolving the id separately.
  */
@@ -60,5 +60,23 @@ object AudioOutputRouter {
             Timber.w("AudioOutputRouter: configured output id=$id not currently connected - falling back to automatic")
         }
         return device
+    }
+
+    /**
+     * Where the assistant's voice, its sounds and the alarms are heard: the same output, except a
+     * Bluetooth speaker, which is only for music. It may be off, or playing from somebody else's phone, and
+     * then the voice would be lost. Android sends everything to a connected one unless told otherwise.
+     */
+    fun resolveVoiceDevice(context: Context, config: APPConfig): AudioDeviceInfo? {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        return voiceOutput(outputs, resolvePreferredDevice(context, config)) { it.type }
+    }
+
+    internal fun <T> voiceOutput(outputs: List<T>, chosen: T?, type: (T) -> Int): T? {
+        val toBluetooth = if (chosen != null) type(chosen) == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+            else outputs.any { type(it) == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+        if (!toBluetooth) return chosen
+        return outputs.firstOrNull { type(it) == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: chosen
     }
 }

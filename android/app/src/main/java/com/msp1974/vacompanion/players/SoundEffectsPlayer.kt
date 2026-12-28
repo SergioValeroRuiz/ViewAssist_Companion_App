@@ -48,7 +48,7 @@ class SoundEffectsPlayer(val context: Context, val config: APPConfig) : EventLis
             // Config events arrive on any thread, but ExoPlayer may only be used from its own
             // (main) thread.
             Handler(Looper.getMainLooper()).post {
-                val device = AudioOutputRouter.resolvePreferredDevice(context, config)
+                val device = AudioOutputRouter.resolveVoiceDevice(context, config)
                 players.values.forEach { it.setPreferredAudioDevice(device) }
                 uriPlayers.values.forEach { it.setPreferredAudioDevice(device) }
                 activeAdhocPlayer?.setPreferredAudioDevice(device)
@@ -94,7 +94,7 @@ class SoundEffectsPlayer(val context: Context, val config: APPConfig) : EventLis
             val player = ExoPlayer.Builder(context).build()
             val mediaItem = MediaItem.fromUri(uri)
             player.setAudioAttributes(audioAttributes, false)
-            player.setPreferredAudioDevice(AudioOutputRouter.resolvePreferredDevice(context, config))
+            player.setPreferredAudioDevice(AudioOutputRouter.resolveVoiceDevice(context, config))
             player.setMediaItem(mediaItem)
             player.addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -146,7 +146,7 @@ class SoundEffectsPlayer(val context: Context, val config: APPConfig) : EventLis
                     // one such as a Bluetooth speaker connects, and a preferred device that no
                     // longer matches is ignored, leaving the sound on the new default (the
                     // speaker). Resolve it again now so the selected output is always honoured.
-                    player.setPreferredAudioDevice(AudioOutputRouter.resolvePreferredDevice(context, config))
+                    player.setPreferredAudioDevice(AudioOutputRouter.resolveVoiceDevice(context, config))
                     if (unplayed.remove(player) && player.playerError == null) {
                         // Drops the pre-rolled AudioTrack and decodes into a fresh one.
                         player.stop()
