@@ -76,8 +76,9 @@ class SatelliteMediaManager(val context: Context, val config: APPConfig) {
         // Always starts the service, even if one is already running: that re-requests audio focus
         // (which ducks the music) if it was abandoned, and it queues behind any stop already sent
         // rather than racing a service that is about to be destroyed.
-        fun start() {
-            context.startService(voiceService)
+        // [answer]: it is going to speak, not to listen. In silence that leaves the music alone.
+        fun start(answer: Boolean = false) {
+            context.startService(Intent(voiceService).putExtra(VoicePlayerService.EXTRA_ANSWER, answer))
         }
 
         fun play(rate: Int, width: Int, channels: Int) {

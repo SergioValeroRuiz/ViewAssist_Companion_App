@@ -129,6 +129,34 @@ def cancelled_while_it_speaks():
     turn.back()
 
 
+def in_silence():
+    """The answer is only read: the music goes down to listen, not while it is silent."""
+    HA.event("settings", settings={"notification_volume": 0})
+    time.sleep(2)
+    try:
+        turn = Turn()
+        turn.understood("Luz encendida")
+        HA.send("pipeline-ended")
+        speak_in_silence()
+        time.sleep(2)
+        assert loud(), "the music went down when it ended"
+        speak_in_silence()          # and a notice that nobody asked for
+        time.sleep(3)
+        assert loud(), "the music went down after the notice"
+    finally:
+        HA.event("settings", settings={"notification_volume": 5})
+        time.sleep(2)
+
+
+def speak_in_silence():
+    HA.send("audio-start", {"rate": RATE, "width": 2, "channels": 1, "timestamp": 0})
+    for i in range(30):
+        HA.send("audio-chunk", {"rate": RATE, "width": 2, "channels": 1}, bytes(RATE // 5))
+        time.sleep(0.1)
+        assert i < 20 or loud(), f"in silence the music stays at {level()}"
+    HA.send("audio-stop", {"timestamp": 3000})
+
+
 folder = tempfile.mkdtemp()
 with wave.open(folder + "/song.wav", "wb") as song:
     song.setnchannels(1)
@@ -149,5 +177,6 @@ sys.exit(0 if all([
     scenario("nothing to say", nothing_to_say),
     scenario("an answer that never comes", answer_that_never_comes),
     scenario("cancelled while it speaks", cancelled_while_it_speaks),
+    scenario("in silence", in_silence),
     scenario("a normal answer after all that", answer_after_the_end),
 ]) else 1)

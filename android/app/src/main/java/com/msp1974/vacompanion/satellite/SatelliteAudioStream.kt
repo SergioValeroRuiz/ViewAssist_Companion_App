@@ -52,7 +52,7 @@ abstract class SatelliteAudioStream(
         val channels = msg.getProp("channels").toInt()
         try {
             withTimeout(1.seconds) {
-                mediaManager.voicePlayer.start()
+                mediaManager.voicePlayer.start(answer = true)
                 while (!mediaManager.voicePlayer.isRunning()) {
                     delay(50.milliseconds)
                 }
