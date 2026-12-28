@@ -14,9 +14,14 @@ fun experimentalConfig(vm: VAViewModel): ConfigSection {
     return ConfigSection(
         "Experimental", Icons.Default.Science, listOf(
             ConfigItem.Toggle(VOICE, "Echo cancellation",
-                "Take the music and the voice this device plays out of what its microphone hears, so it understands you over them. Other sounds in the room, such as the TV, and videos on the dashboard are not removed",
+                "Take the music and the voice this device plays out of what its microphone hears, so it understands you over them. Videos on the dashboard are not removed, and the TV only as below",
                 Icons.Default.Hearing, key = "echo_cancellation",
                 get = { c.echoCancellation }, set = { c.echoCancellation = it }),
+            ConfigItem.Toggle(VOICE, "Remove the TV too",
+                "Take out what the TV sounds as well, when the box connected to its optical output is on the network. While the TV sounds, this device hears you a sixth of a second later. Without the box it changes nothing",
+                Icons.Default.Tv, key = "tv_sound",
+                get = { c.tvSound }, set = { c.tvSound = it })
+                .enabledWhen { c.echoCancellation },
             ConfigItem.Toggle(VOICE, "Suppress wake sound",
                 "Turn the microphone right down while the wake sound plays. Use this when the sound is a spoken one, such as 'how can i help?', so it isn't heard as part of your command",
                 Icons.Default.MicOff, key = "suppress_wake_sound",

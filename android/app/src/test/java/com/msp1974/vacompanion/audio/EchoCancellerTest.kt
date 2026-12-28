@@ -49,8 +49,8 @@ class EchoCancellerTest {
     }
 
     /** Plays [music] so that sample n is heard at n / rate. */
-    private fun canceller(music: FloatArray) = EchoCanceller { out, atNs ->
-        val first = (atNs * rate / 1_000_000_000L).toInt()
+    private fun canceller(music: FloatArray) = EchoCanceller { out, atNs, leadMs ->
+        val first = ((atNs + (leadMs * 1_000_000).toLong()) * rate / 1_000_000_000L).toInt()
         for (i in out.indices) if (first + i in music.indices) out[i] += music[first + i]
     }
 

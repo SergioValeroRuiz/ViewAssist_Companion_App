@@ -1,7 +1,7 @@
 name: On a real Android
 
 # Installs the app on a real Android 13 and plays Home Assistant: the music comes back up after every turn,
-# Android lets the app ask for a speaker, the temperature of the battery arrives, and the app updates itself over Wi-Fi and comes back. Only when something of that changes.
+# Android lets the app ask for a speaker, the temperature of the battery arrives, it asks for the sound of the TV, and the app updates itself over Wi-Fi and comes back. Only when something of that changes.
 on:
   pull_request:
     branches: ["casita/**"]
@@ -11,7 +11,7 @@ on:
       - "android/app/build.gradle.kts"
       - "android/app/src/main/AndroidManifest.xml"
       - "android/app/src/main/java/com/msp1974/vacompanion/utils/AppUpdate.kt"
-      - "android/app/src/main/java/com/msp1974/vacompanion/audio/BluetoothSpeaker.kt"
+      - "android/app/src/main/java/com/msp1974/vacompanion/audio/**"
       - "android/app/src/main/java/com/msp1974/vacompanion/device/sensors/**"
       - "android/app/src/main/java/com/msp1974/vacompanion/players/**"
       - "android/app/src/main/java/com/msp1974/vacompanion/satellite/**"
@@ -96,7 +96,7 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           # All of them, even if one fails
-          script: python3 .github/android-test/speaker.py apks/vaca-100001.apk; SPEAKER=$?; python3 .github/android-test/music.py apks/vaca-100001.apk; MUSIC=$?; python3 .github/android-test/battery.py apks/vaca-100001.apk; BATTERY=$?; python3 .github/android-test/update.py apks/vaca-100001.apk apks/vaca-100002.apk apks/other-100002.apk && exit $((SPEAKER + MUSIC + BATTERY))
+          script: python3 .github/android-test/speaker.py apks/vaca-100001.apk; SPEAKER=$?; python3 .github/android-test/music.py apks/vaca-100001.apk; MUSIC=$?; python3 .github/android-test/battery.py apks/vaca-100001.apk; BATTERY=$?; python3 .github/android-test/tv.py apks/vaca-100001.apk; TV=$?; python3 .github/android-test/update.py apks/vaca-100001.apk apks/vaca-100002.apk apks/other-100002.apk && exit $((SPEAKER + MUSIC + BATTERY + TV))
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
