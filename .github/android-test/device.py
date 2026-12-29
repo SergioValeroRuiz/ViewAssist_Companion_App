@@ -16,7 +16,7 @@ APP = "com.msp1974.vacompanion"
 PORT = 10800
 WEB = 8099
 # Of the log of the device, what is shown when a case fails
-INTERESTING = re.compile(r"App update|PackageInstaller|Music player|Speaker:|Voice |[Pp]ipeline|Background activity|AndroidRuntime: FATAL|FATAL")
+INTERESTING = re.compile(r"App update|TV sound|PackageInstaller|Music player|Speaker:|Voice |[Pp]ipeline|Background activity|AndroidRuntime: FATAL|FATAL")
 
 
 def adb(*args, check=True):

@@ -69,6 +69,7 @@ class MicrophoneInput (
 
     // Null while the setting is off.
     private var echoCanceller: EchoCanceller? = null
+    private var tvSound: TvSoundReceiver? = null
     private var framesRead = 0L
     private val timestamp = AudioTimestamp()
 
@@ -163,7 +164,7 @@ class MicrophoneInput (
         val audioRecord = synchronized(audioRecordLock) {
             this.audioRecord?.also {
                 // The setting was changed while listening.
-                if (config.echoCancellation != (echoCanceller != null)) setupEchoCancellation(it)
+                if (config.echoCancellation != (echoCanceller != null) || wantsTvSound != (tvSound != null)) setupEchoCancellation(it)
             }
         } ?: return ShortArray(0)
         val readCount = audioRecord.read(audioBuffer, 0, audioBuffer.size)
@@ -219,6 +220,8 @@ class MicrophoneInput (
         )
     }
 
+    private val wantsTvSound get() = config.echoCancellation && config.tvSound
+
     private fun setupEchoCancellation(record: AudioRecord) {
         aec?.let { runCatching { it.release() } }
         aec = null
@@ -226,11 +229,19 @@ class MicrophoneInput (
 
         // One or the other: the platform's changes the echo in ways ours couldn't follow.
         if (config.echoCancellation) {
-            if (echoCanceller == null) echoCanceller = EchoCanceller(log = { Timber.i("Echo cancellation: $it") })
+            if (echoCanceller == null || wantsTvSound != (tvSound != null)) {
+                val log: (String) -> Unit = { Timber.i("Echo cancellation: $it") }
+                tvSound?.close()
+                val tv = if (wantsTvSound) TvSound(log) else null
+                tvSound = tv?.let { TvSoundReceiver(it) }
+                echoCanceller = EchoCanceller(log, tv)
+            }
             aecSource = AudioEffectSource.APP
             return
         }
         echoCanceller = null
+        tvSound?.close()
+        tvSound = null
 
         // Catch if issue with audio enhancements and do not load any platform effects.
         val skipHardwareEffects = UnsupportedFunctionsDevice.isIssueDevice(FunctionClasses.AUDIO_ENHANCEMENTS)
@@ -251,7 +262,10 @@ class MicrophoneInput (
 
     override fun close() {
         // Stop route-change callbacks from recreating the AudioRecord before releasing it.
-        synchronized(audioRecordLock) { closed = true }
+        synchronized(audioRecordLock) {
+            closed = true
+            tvSound?.close()
+        }
 
         // Each step is isolated so that a failure in one can never leave the AudioRecord (and so
         // the microphone) held open.

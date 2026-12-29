@@ -259,6 +259,16 @@ class APPConfig @Inject constructor(val context: Context) {
             if (old != value) eventBroadcaster.notifyEvent(Event("echoCancellation", old, value))
         }
 
+    // Take what the TV sounds out of it too, if there is a box next to it that sends it (TvSoundReceiver).
+    // Stored on the device, so it survives a restart; HA can also push it.
+    var tvSound: Boolean
+        get() = this.sharedPrefs.getBoolean("tv_sound", true)
+        set(value) {
+            val old = tvSound
+            this.sharedPrefs.edit { putBoolean("tv_sound", value) }
+            if (old != value) eventBroadcaster.notifyEvent(Event("tvSound", old, value))
+        }
+
     var micGain: Int by Delegates.observable(DEFAULT_MIC_GAIN) { property, oldValue, newValue ->
         onValueChangedListener(property, oldValue, newValue)
     }
@@ -643,6 +653,7 @@ class APPConfig @Inject constructor(val context: Context) {
         settings["continue_conversation"]?.jsonPrimitive?.booleanOrNull?.let { continueConversation = it }
         settings["suppress_wake_sound"]?.jsonPrimitive?.booleanOrNull?.let { suppressWakeSound = it }
         settings["echo_cancellation"]?.jsonPrimitive?.booleanOrNull?.let { echoCancellation = it }
+        settings["tv_sound"]?.jsonPrimitive?.booleanOrNull?.let { tvSound = it }
         settings["mic_min_level"]?.jsonPrimitive?.intOrNull?.let { micMinLevel = it }
         settings["quick_actions"]?.jsonPrimitive?.booleanOrNull?.let { enableQuickActions = it }
         settings["custom_files"]?.let { customFiles = it }
